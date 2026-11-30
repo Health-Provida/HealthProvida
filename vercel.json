@@ -4,11 +4,19 @@
   "outputDirectory": "apps/patient-portal/dist",
   "rewrites": [
     {
+      "source": "/admin/:path*",
+      "destination": "/admin/index.html"
+    },
+    {
+      "source": "/provider/:path*",
+      "destination": "/provider/index.html"
+    },
+    {
       "source": "/lab/:path*",
       "destination": "/lab/index.html"
     },
     {
-      "source": "/((?!lab/).*)",
+      "source": "/((?!admin/|provider/|lab/).*)",
       "destination": "/index.html"
     }
   ]

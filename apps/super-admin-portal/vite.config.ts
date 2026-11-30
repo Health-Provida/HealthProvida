@@ -7,6 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  base: "/admin/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -14,7 +15,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5175,
+    port: 5176,
   },
   build: {
     outDir: "dist",
