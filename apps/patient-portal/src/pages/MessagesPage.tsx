@@ -7,6 +7,7 @@
  * ──────────────────────────────────────────────────────────────
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
+import { supabase } from '@/utils/supabase';
 import {
   fetchPatientConversations,
   fetchMessages,
@@ -206,19 +208,30 @@ function MessageSkeleton() {
 export default function MessagesPage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const messagesEndRef = useRef(null);
-  const inputRef = useRef(null);
+  const [searchParams] = useSearchParams();
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // State
-  const [conversations, setConversations] = useState([]);
+  const [conversations, setConversations] = useState<any[]>([]);
   const [convsLoading, setConvsLoading] = useState(true);
-  const [activeConvId, setActiveConvId] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const [activeConvId, setActiveConvId] = useState<string | number | null>(null);
+  const [messages, setMessages] = useState<any[]>([]);
   const [msgsLoading, setMsgsLoading] = useState(false);
   const [messageInput, setMessageInput] = useState('');
   const [sending, setSending] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileShowThread, setMobileShowThread] = useState(false);
+
+  // ── Pre-select conversation from query param (?conv=...) ──────────────────
+  useEffect(() => {
+    const convParam = searchParams.get('conv');
+    if (convParam) {
+      const normalized = /^\d+$/.test(convParam) ? Number(convParam) : convParam;
+      setActiveConvId(normalized);
+      setMobileShowThread(true);
+    }
+  }, [searchParams]);
 
   // ── Load conversations ─────────────────────────────────────────────────────
   const loadConversations = useCallback(async () => {
@@ -244,7 +257,7 @@ export default function MessagesPage() {
     await markPatientConversationRead(convId);
     // Update unread count locally
     setConversations((prev) =>
-      prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c))
+      prev.map((c) => (String(c.id) === String(convId) ? { ...c, unreadCount: 0 } : c))
     );
   }, []);
 
@@ -253,6 +266,55 @@ export default function MessagesPage() {
       loadMessages(activeConvId);
     }
   }, [activeConvId, loadMessages]);
+
+  // ── Realtime message subscription ──────────────────────────────────────────
+  useEffect(() => {
+    if (!activeConvId || !supabase) return;
+
+    const channel = supabase
+      .channel(`messages:${activeConvId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${activeConvId}`,
+        },
+        (payload) => {
+          const newMsg = payload.new as any;
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
+          setConversations((prev) =>
+            prev
+              .map((c) =>
+                String(c.id) === String(activeConvId)
+                  ? {
+                      ...c,
+                      lastMessage: {
+                        content: newMsg.content,
+                        sender_type: newMsg.sender_type,
+                        created_at: newMsg.created_at,
+                      },
+                      updated_at: newMsg.created_at,
+                    }
+                  : c
+              )
+              .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+          );
+          if (newMsg.sender_type === 'provider') {
+            markPatientConversationRead(activeConvId);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase?.removeChannel(channel);
+    };
+  }, [activeConvId]);
 
   // ── Auto-scroll to bottom ──────────────────────────────────────────────────
   useEffect(() => {
@@ -294,7 +356,7 @@ export default function MessagesPage() {
       // Update conversation list preview
       setConversations((prev) =>
         prev.map((c) =>
-          c.id === activeConvId
+          String(c.id) === String(activeConvId)
             ? { ...c, lastMessage: { content, sender_type: 'patient', created_at: tempMsg.created_at }, updated_at: tempMsg.created_at }
             : c
         ).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
@@ -320,7 +382,7 @@ export default function MessagesPage() {
     : conversations;
 
   // ── Active conversation details ────────────────────────────────────────────
-  const activeConv = conversations.find((c) => c.id === activeConvId);
+  const activeConv = conversations.find((c) => String(c.id) === String(activeConvId));
 
   // ── Group messages by date ─────────────────────────────────────────────────
   const groupedMessages = messages.reduce((groups, msg, idx) => {
@@ -413,7 +475,7 @@ export default function MessagesPage() {
                       <ConversationItem
                         key={conv.id}
                         conversation={conv}
-                        isActive={activeConvId === conv.id}
+                        isActive={String(activeConvId) === String(conv.id)}
                         onClick={() => handleSelectConversation(conv.id)}
                       />
                     ))

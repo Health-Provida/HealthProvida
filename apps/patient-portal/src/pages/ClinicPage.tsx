@@ -6,6 +6,7 @@ import { getClinicUrl } from '@/utils/slugUtils';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
+import { supabase } from '@/utils/supabase';
 
 import ShareModal from '@/components/ShareModal';
 
@@ -463,6 +464,28 @@ function AddressMenu({ clinic, directionsUrl, onScrollToMap, mobile = false }) {
   );
 }
 
+async function getOrCreateConversation(clinicId: number | string, patientId: string) {
+  if (!supabase) return null;
+  const { data: existing } = await supabase
+    .from('conversations')
+    .select('id')
+    .eq('clinic_id', clinicId)
+    .eq('patient_id', patientId)
+    .limit(1)
+    .maybeSingle();
+  if (existing) return existing.id;
+  const { data: created, error } = await supabase
+    .from('conversations')
+    .insert({ clinic_id: clinicId, patient_id: patientId, subject: 'General Inquiry' })
+    .select('id')
+    .single();
+  if (error) {
+    console.error('Failed to create conversation:', error);
+    return null;
+  }
+  return created?.id ?? null;
+}
+
 export default function ClinicPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -544,6 +567,35 @@ export default function ClinicPage() {
   const { toggleFavorite, isFavorite } = useFavorites();
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const [messagingLoading, setMessagingLoading] = useState(false);
+
+  const handleMessageClinic = async () => {
+    if (!isAuthenticated || !user) {
+      toast({
+        title: 'Sign in required',
+        description: 'Please sign in to message this clinic.',
+      });
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+    const clinicId = (clinic as any)?.id;
+    if (!clinicId || messagingLoading) return;
+    setMessagingLoading(true);
+    try {
+      const conversationId = await getOrCreateConversation(clinicId, user.id);
+      if (conversationId) {
+        navigate(`/messages?conv=${conversationId}`);
+      } else {
+        toast({
+          title: 'Unable to start conversation',
+          description: 'Please try again in a moment.',
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      setMessagingLoading(false);
+    }
+  };
 
   // Fetch clinic and gallery data from Supabase
   useEffect(() => {
@@ -1361,9 +1413,19 @@ export default function ClinicPage() {
                   {/* Book Laboratory Test */}
                   <button
                     onClick={() => navigate(`${getClinicUrl(clinic)}/book?type=laboratory`)}
-                    className="w-full flex items-center justify-center gap-2 border-2 border-purple-200 hover:border-purple-400 hover:bg-purple-50 text-purple-700 py-3 px-6 rounded-xl text-sm font-semibold transition mb-4"
+                    className="w-full flex items-center justify-center gap-2 border-2 border-purple-200 hover:border-purple-400 hover:bg-purple-50 text-purple-700 py-3 px-6 rounded-xl text-sm font-semibold transition mb-3"
                   >
                     🧪 Book Lab Test
+                  </button>
+
+                  {/* Message this Clinic */}
+                  <button
+                    onClick={handleMessageClinic}
+                    disabled={messagingLoading}
+                    className="w-full flex items-center justify-center gap-2 border-2 border-blue-200 hover:border-blue-400 hover:bg-blue-50 text-blue-700 py-3 px-6 rounded-xl text-sm font-semibold transition mb-4 disabled:opacity-60"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    {messagingLoading ? 'Opening chat…' : 'Message this Clinic'}
                   </button>
 
                   <div className="w-full border-t border-gray-100 pt-4 space-y-2">

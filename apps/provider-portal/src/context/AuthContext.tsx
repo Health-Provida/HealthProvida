@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const {
           data: { session: currentSession },
-        } = await supabase.auth.getSession();
+        } = await supabase!.auth.getSession();
         setSession(currentSession);
         setUser(currentSession?.user ?? null);
 

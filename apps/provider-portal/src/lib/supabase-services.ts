@@ -1176,3 +1176,182 @@ export async function createCampaign(
   );
   return getCampaigns();
 }
+
+/* ---- Messaging ---- */
+
+export interface ProviderMessage {
+  id: string;
+  conversation_id: string;
+  sender_type: "patient" | "provider";
+  sender_id: string | null;
+  content: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface ProviderConversation {
+  id: string;
+  clinic_id: number;
+  patient_id: string;
+  subject: string | null;
+  updated_at: string;
+  created_at: string;
+  patientName: string;
+  patientEmail: string;
+  lastMessage: {
+    id: string;
+    content: string;
+    created_at: string;
+    sender_type: "patient" | "provider";
+    is_read: boolean;
+  } | null;
+  unreadCount: number;
+}
+
+export async function fetchProviderConversations(): Promise<ProviderConversation[]> {
+  assert(supabase);
+  const cid = await clinicId();
+  const result = await supabase
+    .from("conversations")
+    .select(
+      `
+      *,
+      profiles!conversations_patient_id_fkey(full_name, email),
+      messages(id, content, created_at, sender_type, is_read)
+    `,
+    )
+    .eq("clinic_id", cid)
+    .order("updated_at", { ascending: false });
+
+  const data = unwrap<Record<string, any>[]>(result) ?? [];
+  return data.map((conv) => {
+    const rawMsgs = Array.isArray(conv.messages) ? conv.messages : [];
+    const sorted = [...rawMsgs].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
+    const unreadCount = rawMsgs.filter(
+      (m) => m.sender_type === "patient" && !m.is_read,
+    ).length;
+    const profile = Array.isArray(conv.profiles) ? conv.profiles[0] : conv.profiles;
+
+    return {
+      id: conv.id,
+      clinic_id: conv.clinic_id,
+      patient_id: conv.patient_id,
+      subject: conv.subject ?? null,
+      updated_at: conv.updated_at,
+      created_at: conv.created_at,
+      patientName: profile?.full_name || profile?.email || "Patient",
+      patientEmail: profile?.email || "",
+      lastMessage: sorted[0] ?? null,
+      unreadCount,
+    };
+  });
+}
+
+export async function fetchProviderMessages(
+  conversationId: string,
+): Promise<ProviderMessage[]> {
+  assert(supabase);
+  if (!conversationId) return [];
+  const result = await supabase
+    .from("messages")
+    .select("*")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true });
+  return unwrap<ProviderMessage[]>(result) ?? [];
+}
+
+export async function sendProviderMessage(
+  conversationId: string,
+  content: string,
+): Promise<ProviderMessage> {
+  assert(supabase);
+  const trimmed = content.trim();
+  if (!conversationId || !trimmed) {
+    throw new Error("Missing conversationId or message content");
+  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const result = await supabase
+    .from("messages")
+    .insert({
+      conversation_id: conversationId,
+      sender_type: "provider",
+      sender_id: user?.id ?? null,
+      content: trimmed,
+    })
+    .select()
+    .single();
+
+  const created = unwrap<ProviderMessage>(result);
+
+  await supabase
+    .from("conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", conversationId);
+
+  return created;
+}
+
+export async function markProviderConversationRead(
+  conversationId: string,
+): Promise<void> {
+  assert(supabase);
+  if (!conversationId) return;
+  const { error } = await supabase
+    .from("messages")
+    .update({ is_read: true })
+    .eq("conversation_id", conversationId)
+    .eq("sender_type", "patient")
+    .eq("is_read", false);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchProviderUnreadMessageCount(): Promise<number> {
+  assert(supabase);
+  const cid = await clinicId();
+  const { data: convs, error: convErr } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("clinic_id", cid);
+  if (convErr) throw new Error(convErr.message);
+  if (!convs || convs.length === 0) return 0;
+
+  const convIds = convs.map((c: { id: string }) => c.id);
+  const { count, error } = await supabase
+    .from("messages")
+    .select("id", { count: "exact", head: true })
+    .in("conversation_id", convIds)
+    .eq("sender_type", "patient")
+    .eq("is_read", false);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+
+/* ---- Reviews ---- */
+
+export async function getClinicReviews(): Promise<any[]> {
+  assert(supabase);
+  const cid = await clinicId();
+  const result = await supabase
+    .from("reviews")
+    .select("*")
+    .eq("clinic_id", cid)
+    .order("review_date", { ascending: false });
+  return unwrap(result);
+}
+
+export async function submitProviderReply(reviewId: string | number, reply: string): Promise<any> {
+  assert(supabase);
+  const result = await supabase
+    .from("reviews")
+    .update({ provider_reply: reply, provider_reply_date: new Date().toISOString() })
+    .eq("id", reviewId)
+    .select()
+    .single();
+  return unwrap(result);
+}

@@ -1242,6 +1242,7 @@ export default function BookingPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
   const [labSearchQuery, setLabSearchQuery] = useState('');
+  const [availability, setAvailability] = useState<any[]>([]);
 
   // Triage state
   const [selectedComplaints, setSelectedComplaints] = useState([]);
@@ -1314,8 +1315,15 @@ export default function BookingPage() {
     setFormData(prev => ({ ...prev, ...updates }));
   };
 
-  // Get availability
-  const availability = clinic ? booking.getAvailability(clinic.id) : [];
+  // Get availability (async)
+  useEffect(() => {
+    if (!clinic) return;
+    let cancelled = false;
+    booking.getAvailability(clinic.id).then((slots: any[]) => {
+      if (!cancelled) setAvailability(slots ?? []);
+    });
+    return () => { cancelled = true; };
+  }, [clinic, booking]);
 
   // Computed values
   const labTest = booking.LAB_TESTS.find(t => t.id === formData.labTestId);

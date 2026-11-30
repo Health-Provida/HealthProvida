@@ -134,7 +134,6 @@ export const clinicsData = [
     distance_from_location: "10 km",
     phone: "+234 901 234 5678",
     tags: ["General Practice", "Family Medicine", "Telemedicine Available", "Diagnostic Services", "Preventative Care", "Telehealth Available", "Walk-in Clinic"],
-    operatingHours: "24 Hours",
     specialties: ["Family Medicine", "Pediatrics", "Women's Health", "Vaccinations", "Health Screenings"],
     supportedHMOs: ["Hygeia HMO", "Avon Healthcare", "Reliance HMO", "AXA Mansard"],
     equipment: ["X-Ray Machine", "Ultrasound", "ECG Monitor", "Laboratory", "Pharmacy"],
@@ -160,7 +159,6 @@ export const clinicsData = [
     distance_from_location: "5 km",
     phone: "+234 902 345 6789",
     tags: ["General Surgery", "Cardiology", "Orthopedics", "Emergency Services", "Intensive Care", "Specialist Consultations"],
-    operatingHours: "24 Hours",
     specialties: ["Cardiology", "Orthopedics", "Surgery", "Emergency Medicine", "Radiology"],
     supportedHMOs: ["Hygeia HMO", "MetroHealth HMO", "Apex Healthcare", "Total Health Trust"],
     equipment: ["CT Scan", "MRI Machine", "Digital X-Ray", "ICU Facilities", "Operating Theaters"],
@@ -185,7 +183,6 @@ export const clinicsData = [
     number_of_reviews: 550,
     distance_from_location: "3 km",
     phone: "+234 903 456 7890",
-    operatingHours: "Mon–Fri 8am–5pm",
     tags: ["Tertiary Care", "Research Hospital", "Specialized Surgery", "Pediatrics", "Oncology", "Public Health"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -211,7 +208,6 @@ export const clinicsData = [
     number_of_reviews: 240,
     distance_from_location: "10 km",
     phone: "+234 904 567 8901",
-    operatingHours: "Mon–Sat 9am–9pm",
     tags: ["Premium Healthcare", "Executive Check-ups", "Diagnostic Imaging", "Family Health", "Women's Health", "Urgent Care"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -237,7 +233,6 @@ export const clinicsData = [
     number_of_reviews: 120,
     distance_from_location: "8 km",
     phone: "+234 905 678 9012",
-    operatingHours: "Mon–Sat 8am–6pm",
     tags: ["IVF", "Reproductive Medicine", "Gynecological Services", "Male Fertility", "Counseling Services", "Women's Health"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -263,7 +258,6 @@ export const clinicsData = [
     number_of_reviews: 95,
     distance_from_location: "6 km",
     phone: "+234 906 789 0123",
-    operatingHours: "Mon–Fri 9am–5pm",
     tags: ["Family Planning", "Contraception", "Women's Health", "Maternal Health", "Sexual Health", "Counseling Services"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -289,7 +283,6 @@ export const clinicsData = [
     number_of_reviews: 280,
     distance_from_location: "4 km",
     phone: "+234 907 890 1234",
-    operatingHours: "24 Hours",
     tags: ["General Medicine", "Pediatrics", "Surgery", "Diagnostics", "Pharmacy Services", "Emergency Department"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -315,7 +308,6 @@ export const clinicsData = [
     number_of_reviews: 150,
     distance_from_location: "11 km",
     phone: "+234 908 901 2345",
-    operatingHours: "24 Hours",
     tags: ["International Healthcare", "Advanced Diagnostics", "Cardiology", "Neurosurgery", "Orthopedic Surgery", "Patient-Centric Care"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -341,7 +333,6 @@ export const clinicsData = [
     number_of_reviews: 110,
     distance_from_location: "15 km",
     phone: "+234 909 012 3456",
-    operatingHours: "Mon–Sat 8am–8pm",
     tags: ["General Surgery", "Urology", "Laparoscopic Surgery", "Endoscopy", "Critical Care", "Post-operative Rehabilitation"],
     specialties: ["Dermatology", "Cosmetic Procedures", "Acne Treatment", "Skin Cancer Screening"],
     supportedHMOs: ["Avon Healthcare", "AXA Mansard", "Hygeia HMO"],
@@ -359,40 +350,44 @@ export const clinicsData = [
   }
 ];
 
-// Mock operating hours mapping for demo display
-const MOCK_HOURS_MAP = {
-  1: "24 Hours",
-  2: "24 Hours",
-  3: "Mon–Fri 8:00 AM – 5:00 PM",
-  4: "Mon–Sat 9:00 AM – 9:00 PM",
-  5: "Mon–Sat 8:00 AM – 6:00 PM",
-  6: "Mon–Fri 9:00 AM – 5:00 PM",
-  7: "24 Hours",
-  8: "24 Hours",
-  9: "Mon–Sat 8:00 AM – 8:00 PM",
-};
-
-const DEFAULT_MOCK_HOURS = [
-  "24 Hours",
-  "Mon–Fri 9:00 AM – 5:00 PM",
-  "Mon–Sat 8:00 AM – 8:00 PM",
-  "Mon–Sat 9:00 AM – 6:00 PM",
-  "24 Hours",
-  "Mon–Fri 8:00 AM – 6:00 PM",
-];
-
-export function getClinicMockOperatingHours(clinic) {
-  if (clinic?.operatingHours) return clinic.operatingHours;
-  if (clinic?.operating_hours) return clinic.operating_hours;
-  if (clinic?.id && MOCK_HOURS_MAP[clinic.id]) return MOCK_HOURS_MAP[clinic.id];
-
-  const typeOrName = `${clinic?.practice_type || ''} ${clinic?.practitioner_name || ''}`.toLowerCase();
-  if (typeOrName.includes('hospital') || typeOrName.includes('emergency') || typeOrName.includes('tertiary')) {
-    return '24 Hours';
+export function getClinicOperatingStatus(clinic) {
+  // If the clinic has real operating hours data from Supabase
+  if (clinic?.operatingHours && Array.isArray(clinic.operatingHours)) {
+    const now = new Date();
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const today = days[now.getDay()];
+    const todayHours = clinic.operatingHours.find(h => h.day === today);
+    
+    if (!todayHours || !todayHours.isOpen) {
+      return { text: 'Closed Today', isOpen: false };
+    }
+    
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (currentTime >= todayHours.openTime && currentTime < todayHours.closeTime) {
+      return { text: `Open · Closes ${formatTime12(todayHours.closeTime)}`, isOpen: true };
+    }
+    if (currentTime < todayHours.openTime) {
+      return { text: `Closed · Opens ${formatTime12(todayHours.openTime)}`, isOpen: false };
+    }
+    return { text: 'Closed', isOpen: false };
   }
+  
+  // Fallback for clinics without operating hours data
+  if (clinic?.operatingHours && typeof clinic.operatingHours === 'string') {
+    return { text: clinic.operatingHours, isOpen: null };
+  }
+  
+  return { text: 'Hours not available', isOpen: null };
+}
 
-  const idNum = typeof clinic?.id === 'number' ? clinic.id : (clinic?.practitioner_name?.length || 0);
-  return DEFAULT_MOCK_HOURS[Math.abs(idNum) % DEFAULT_MOCK_HOURS.length];
+function formatTime12(time24) {
+  if (!time24) return '';
+  const [hh, mm] = time24.split(':');
+  let hour = parseInt(hh, 10);
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  if (hour === 0) hour = 12;
+  else if (hour > 12) hour -= 12;
+  return `${hour}:${mm} ${ampm}`;
 }
 
 function ClinicDialog({ clinic, isOpen, onClose }) {
@@ -468,7 +463,7 @@ function ClinicDialog({ clinic, isOpen, onClose }) {
               </p>
               <p className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                <span>Operating Hours: <span className="text-gray-900 font-medium">{getClinicMockOperatingHours(clinic)}</span></span>
+                <span>Operating Hours: <span className="text-gray-900 font-medium">{getClinicOperatingStatus(clinic).text}</span></span>
               </p>
             </div>
           </div>
@@ -630,7 +625,7 @@ function ClinicCard({ clinic, onClick }) {
           <span className="hidden sm:inline text-gray-300">•</span>
           <div className="flex items-center">
             <Clock className="w-3.5 h-3.5 text-gray-400 mr-1.5 flex-shrink-0" />
-            <span className="text-gray-600">{getClinicMockOperatingHours(clinic)}</span>
+            <span className="text-gray-600">{getClinicOperatingStatus(clinic).text}</span>
           </div>
         </div>
 

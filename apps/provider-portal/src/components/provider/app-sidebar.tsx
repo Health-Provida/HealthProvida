@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -10,7 +11,9 @@ import {
   FileCheck2,
   LayoutDashboard,
   Megaphone,
+  MessageSquare,
   RefreshCw,
+  Star,
   Receipt,
   Settings,
   ShieldCheck,
@@ -31,6 +34,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useProvider } from "@/lib/provider-store";
+import { supabase } from "@/lib/supabase";
+import { fetchProviderUnreadMessageCount } from "@/lib/supabase-services";
 
 const groups: { label: string; items: { title: string; url: string; icon: typeof Activity }[] }[] = [
   {
@@ -43,6 +48,8 @@ const groups: { label: string; items: { title: string; url: string; icon: typeof
       { title: "Appointments", url: "/appointments", icon: CalendarDays },
       { title: "Today's Schedule", url: "/today", icon: CalendarClock },
       { title: "Patient Encounters", url: "/encounters", icon: Activity },
+      { title: "Messages", url: "/messages", icon: MessageSquare },
+      { title: "Reviews", url: "/reviews", icon: Star },
     ],
   },
   {
@@ -86,6 +93,43 @@ export function AppSidebar() {
   const { pathname } = useLocation();
   const { hospital, notifications } = useProvider();
   const unread = notifications.filter((n) => !n.read).length;
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
+  useEffect(() => {
+    if (!hospital?.id) return;
+    let cancelled = false;
+
+    const refreshUnread = () => {
+      fetchProviderUnreadMessageCount()
+        .then((count) => {
+          if (!cancelled) setUnreadMessages(count);
+        })
+        .catch(() => {});
+    };
+
+    refreshUnread();
+    window.addEventListener("provider-messages-updated", refreshUnread);
+
+    const client = supabase;
+    const channel = client
+      ?.channel(`sidebar-unread-messages-${hospital.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "messages",
+        },
+        refreshUnread,
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("provider-messages-updated", refreshUnread);
+      if (channel && client) client.removeChannel(channel);
+    };
+  }, [hospital?.id]);
 
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
@@ -125,6 +169,11 @@ export function AppSidebar() {
                           {item.url === "/notifications" && unread > 0 ? (
                             <span className="num ml-auto rounded-full bg-sidebar-primary px-1.5 text-[11px] font-semibold text-sidebar-primary-foreground group-data-[collapsible=icon]:hidden">
                               {unread}
+                            </span>
+                          ) : null}
+                          {item.url === "/messages" && unreadMessages > 0 ? (
+                            <span className="num ml-auto rounded-full bg-sidebar-primary px-1.5 text-[11px] font-semibold text-sidebar-primary-foreground group-data-[collapsible=icon]:hidden">
+                              {unreadMessages}
                             </span>
                           ) : null}
                         </Link>

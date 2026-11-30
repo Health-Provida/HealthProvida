@@ -25,6 +25,8 @@ const Promoted = lazy(() => import("@/pages/Promoted"));
 const EmrSync = lazy(() => import("@/pages/EmrSync"));
 const Notifications = lazy(() => import("@/pages/Notifications"));
 const Settings = lazy(() => import("@/pages/Settings"));
+const Messages = lazy(() => import("@/pages/Messages"));
+const Reviews = lazy(() => import("@/pages/Reviews"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
 // ─── Page loading fallback ───────────────────────────────────
@@ -57,6 +59,8 @@ function DashboardLayout() {
                     <Route path="appointments" element={<Appointments />} />
                     <Route path="appointments/:appointmentId" element={<AppointmentDetail />} />
                     <Route path="encounters" element={<Encounters />} />
+                    <Route path="messages" element={<Messages />} />
+                    <Route path="reviews" element={<Reviews />} />
                     <Route path="hmo-patients" element={<HmoPatients />} />
                     <Route path="authorizations" element={<Authorizations />} />
                     <Route path="doctors" element={<Doctors />} />

@@ -7,8 +7,104 @@
  * ──────────────────────────────────────────────────────────────
  */
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { supabase } from '@/utils/supabase';
+import { fetchAppointmentSlots, createAppointment as createSupabaseAppointment } from '@/utils/supabaseQueries';
 
-const BookingContext = createContext(null);
+interface LabTest {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+}
+
+interface AvailabilitySlot {
+  id: number | string;
+  time: string;
+  rawTime?: string;
+  displayTime?: string;
+  date?: string;
+  dayName?: string;
+  durationMinutes?: number;
+  isBooked?: boolean;
+  doctorName?: string;
+}
+
+interface AvailabilityDay {
+  day: string;
+  date: string;
+  slots: AvailabilitySlot[];
+}
+
+interface PriceBreakdownItem {
+  label: string;
+  amount: number;
+}
+
+interface NoShowFee {
+  originalAmount: number;
+  noShowFee: number;
+  amountRetained: number;
+  amountRefunded: number;
+  amountCredited: number;
+}
+
+interface RescheduleHistoryEntry {
+  previousDate: string;
+  previousTime: string;
+  previousSlotId: number | string;
+  rescheduledAt: string;
+  noShowFee?: NoShowFee | null;
+}
+
+interface BookingNotification {
+  id: string;
+  createdAt: string;
+  read: boolean;
+  type?: string;
+  title?: string;
+  message?: string;
+  appointmentId?: string;
+  clinicId?: number | string;
+  actions?: string[];
+}
+
+interface LocalAppointment {
+  appointmentId: string;
+  bookingRef: string;
+  patientId: string;
+  clinicId: number | string;
+  hospitalName: string;
+  hospitalImage?: string;
+  hospitalAddress?: string;
+  serviceType: string;
+  bookingType: string;
+  specialistType: string | null;
+  labTestId: string | null;
+  appointmentDate: string;
+  appointmentTime: string;
+  displayTime?: string;
+  dayName?: string;
+  slotId: number | string;
+  status: string;
+  paymentStatus: string;
+  amount: number;
+  priceBreakdown: PriceBreakdownItem[];
+  patientName: string;
+  patientPhone?: string;
+  patientEmail?: string;
+  symptoms?: string | null;
+  symptomDuration?: string | null;
+  doctorName?: string;
+  requiresPreassessment: boolean;
+  preassessmentAppointmentId: string | null;
+  parentAppointmentId?: string;
+  transactionId: string;
+  rescheduleHistory: RescheduleHistoryEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+const BookingContext = createContext<any>(null);
 
 // ─── Pricing Configuration (centralised, not hard-coded in UI) ───
 const PRICING = {
@@ -37,22 +133,6 @@ const SPECIALISTS = [
   { id: 'ophthalmologist', name: 'Ophthalmologist', icon: '👁️', description: 'Eyes and vision' },
   { id: 'urologist', name: 'Urologist', icon: '🏥', description: 'Urinary tract and male reproductive system' },
   { id: 'endocrinologist', name: 'Endocrinologist', icon: '⚕️', description: 'Hormones and metabolism' },
-];
-
-// ─── Lab Tests ──────────────────────────────────────────────────
-const LAB_TESTS = [
-  { id: 'malaria_test', name: 'Malaria Test', price: 5000, category: 'Parasitology' },
-  { id: 'full_blood_count', name: 'Full Blood Count (FBC)', price: 8000, category: 'Haematology' },
-  { id: 'blood_glucose', name: 'Blood Glucose (Fasting)', price: 4000, category: 'Biochemistry' },
-  { id: 'liver_function', name: 'Liver Function Test', price: 12000, category: 'Biochemistry' },
-  { id: 'kidney_function', name: 'Kidney Function Test', price: 10000, category: 'Biochemistry' },
-  { id: 'lipid_profile', name: 'Lipid Profile', price: 10000, category: 'Biochemistry' },
-  { id: 'urinalysis', name: 'Urinalysis', price: 3000, category: 'Microbiology' },
-  { id: 'hiv_test', name: 'HIV Screening', price: 5000, category: 'Serology' },
-  { id: 'hepatitis_b', name: 'Hepatitis B Test', price: 6000, category: 'Serology' },
-  { id: 'thyroid_function', name: 'Thyroid Function Test', price: 15000, category: 'Biochemistry' },
-  { id: 'pregnancy_test', name: 'Pregnancy Test (HCG)', price: 5000, category: 'Serology' },
-  { id: 'widal_test', name: 'Widal Test (Typhoid)', price: 4000, category: 'Serology' },
 ];
 
 // ─── Appointment States ─────────────────────────────────────────
@@ -91,44 +171,6 @@ const NO_SHOW_FEE_STRUCTURE = {
   windowHours: 24, // Hours before appointment that counts as no-show period
 };
 
-// ─── Generate mock availability for a clinic ────────────────────
-function generateMockAvailability(clinicId) {
-  const slots = [];
-  const today = new Date();
-  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-  for (let d = 0; d < 14; d++) {
-    const date = new Date(today);
-    date.setDate(today.getDate() + d);
-    const dayName = DAYS[date.getDay()];
-
-    // Closed on Sundays
-    if (dayName === 'Sunday') continue;
-
-    // Saturday: reduced hours
-    const startHour = 8;
-    const endHour = dayName === 'Saturday' ? 14 : 18;
-
-    for (let h = startHour; h < endHour; h++) {
-      for (const m of [0, 30]) {
-        const slotId = `${clinicId}-${date.toISOString().split('T')[0]}-${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-        slots.push({
-          id: slotId,
-          clinicId,
-          date: date.toISOString().split('T')[0],
-          dayName,
-          time: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
-          displayTime: formatTimeDisplay(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`),
-          durationMinutes: 30,
-          isBooked: Math.random() < 0.3, // ~30% already booked
-          doctorName: `Dr. ${['Adeyemi', 'Okonkwo', 'Ibrahim', 'Eze', 'Bello', 'Ajayi'][Math.floor(Math.random() * 6)]}`,
-        });
-      }
-    }
-  }
-  return slots;
-}
-
 function formatTimeDisplay(timeStr) {
   if (!timeStr) return '';
   const [hh, mm] = timeStr.split(':');
@@ -150,18 +192,45 @@ function generateBookingRef() {
 }
 
 // ─── Provider ───────────────────────────────────────────────────
-export function BookingProvider({ children }) {
-  const [appointments, setAppointments] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [availabilityCache, setAvailabilityCache] = useState({});
-  const reminderTimers = useRef({});
+export function BookingProvider({ children }: { children: React.ReactNode }) {
+  const [appointments, setAppointments] = useState<LocalAppointment[]>([]);
+  const [notifications, setNotifications] = useState<BookingNotification[]>([]);
+  const [availabilityCache, setAvailabilityCache] = useState<Record<string | number, Array<AvailabilityDay | AvailabilitySlot>>>({});
+  const [labTests, setLabTests] = useState<LabTest[]>([]);
+  const reminderTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  // ── Load lab test catalog from Supabase ────────────────────────
+  useEffect(() => {
+    async function loadLabTests() {
+      if (!supabase) return;
+      const { data } = await supabase
+        .from('lab_test_catalog')
+        .select('id, name, category, hp_price, home_collection, is_active')
+        .eq('is_active', true)
+        .order('category')
+        .order('name');
+      if (data) {
+        setLabTests(
+          data.map((t: any) => ({
+            id: t.id,
+            name: t.name,
+            price: t.hp_price || 0,
+            category: t.category,
+          }))
+        );
+      }
+    }
+    loadLabTests();
+  }, []);
 
   // ── Get availability for a clinic ──────────────────────────────
-  const getAvailability = useCallback((clinicId) => {
+  const getAvailability = useCallback(async (clinicId: string | number) => {
     if (availabilityCache[clinicId]) return availabilityCache[clinicId];
-    const slots = generateMockAvailability(clinicId);
-    setAvailabilityCache(prev => ({ ...prev, [clinicId]: slots }));
-    return slots;
+    const { data, error } = await fetchAppointmentSlots(clinicId);
+    if (error || !data) return [];
+    const typedData = data as AvailabilityDay[];
+    setAvailabilityCache(prev => ({ ...prev, [clinicId]: typedData }));
+    return typedData;
   }, [availabilityCache]);
 
   // ── Reserve a slot (mark as booked) ────────────────────────────
@@ -169,8 +238,10 @@ export function BookingProvider({ children }) {
     setAvailabilityCache(prev => {
       const updated = { ...prev };
       if (updated[clinicId]) {
-        updated[clinicId] = updated[clinicId].map(s =>
-          s.id === slotId ? { ...s, isBooked: true } : s
+        updated[clinicId] = updated[clinicId].map((item: any) =>
+          Array.isArray(item.slots)
+            ? { ...item, slots: item.slots.map((s: any) => (s.id === slotId ? { ...s, isBooked: true } : s)) }
+            : item.id === slotId ? { ...item, isBooked: true } : item
         );
       }
       return updated;
@@ -182,8 +253,10 @@ export function BookingProvider({ children }) {
     setAvailabilityCache(prev => {
       const updated = { ...prev };
       if (updated[clinicId]) {
-        updated[clinicId] = updated[clinicId].map(s =>
-          s.id === slotId ? { ...s, isBooked: false } : s
+        updated[clinicId] = updated[clinicId].map((item: any) =>
+          Array.isArray(item.slots)
+            ? { ...item, slots: item.slots.map((s: any) => (s.id === slotId ? { ...s, isBooked: false } : s)) }
+            : item.id === slotId ? { ...item, isBooked: false } : item
         );
       }
       return updated;
@@ -262,7 +335,7 @@ export function BookingProvider({ children }) {
 
     // Calculate pricing
     let amount = 0;
-    let priceBreakdown = [];
+    let priceBreakdown: PriceBreakdownItem[] = [];
     let requiresPreassessment = false;
 
     if (serviceType === SERVICE_TYPES.GP) {
@@ -276,7 +349,7 @@ export function BookingProvider({ children }) {
         { label: 'Specialist Consultation', amount: PRICING.specialist_consultation },
       ];
     } else if (serviceType === SERVICE_TYPES.LABORATORY) {
-      const test = LAB_TESTS.find(t => t.id === labTestId);
+      const test = labTests.find(t => t.id === labTestId);
       amount = test?.price || 0;
       priceBreakdown = [{ label: test?.name || 'Laboratory Test', amount }];
     }
@@ -289,7 +362,46 @@ export function BookingProvider({ children }) {
 
     const appointmentId = `appt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const bookingRef = generateBookingRef();
-    let preassessmentAppointmentId = null;
+    let preassessmentAppointmentId: string | null = null;
+
+    // Resolve authenticated patient ID and persist appointment to Supabase
+    const authUser = supabase ? (await supabase.auth.getUser()).data?.user : null;
+    const resolvedPatientId = bookingData.patientId || authUser?.id;
+
+    const noteParts = [`Ref: ${bookingRef}`];
+    if (serviceType) noteParts.push(`Service: ${serviceType}`);
+    if (specialistType) noteParts.push(`Specialist: ${specialistType}`);
+    if (symptoms) noteParts.push(`Symptoms: ${symptoms}`);
+    const appointmentNotes = noteParts.join(' | ');
+
+    if (resolvedPatientId && selectedSlot) {
+      const slotDate = selectedSlot.date || bookingData.appointmentDate;
+      const slotTime = selectedSlot.rawTime || selectedSlot.time;
+      const { error: apptError } = await createSupabaseAppointment(
+        clinicId,
+        resolvedPatientId,
+        slotDate,
+        slotTime,
+        selectedSlot.id,
+        appointmentNotes
+      );
+      if (apptError) {
+        return { success: false, error: apptError.message || 'Failed to save appointment.' };
+      }
+    }
+
+    // Create lab order on diagnostic booking so it is visible on the lab portal
+    if (serviceType === SERVICE_TYPES.LABORATORY && labTestId && supabase) {
+      const labUser = authUser || (await supabase.auth.getUser()).data?.user;
+      if (labUser) {
+        await supabase.from('lab_orders').insert({
+          patient_id: labUser.id,
+          lab_id: null, // will be assigned by admin
+          status: 'new',
+          notes: `Booked via patient portal. Test: ${labTests.find(t => t.id === labTestId)?.name || labTestId}`,
+        });
+      }
+    }
 
     // Create GP preassessment appointment if specialist
     if (requiresPreassessment) {
@@ -386,14 +498,14 @@ export function BookingProvider({ children }) {
     });
 
     return { success: true, appointment, bookingRef, paymentResult };
-  }, [processPayment, reserveSlot, addNotification, scheduleReminder]);
+  }, [processPayment, reserveSlot, addNotification, scheduleReminder, labTests]);
 
   // ── Reschedule appointment ─────────────────────────────────────
   const rescheduleAppointment = useCallback((appointmentId, newSlot) => {
     setAppointments(prev => prev.map(appt => {
       if (appt.appointmentId !== appointmentId) return appt;
 
-      const rescheduleEntry = {
+      const rescheduleEntry: RescheduleHistoryEntry = {
         previousDate: appt.appointmentDate,
         previousTime: appt.appointmentTime,
         previousSlotId: appt.slotId,
@@ -403,8 +515,8 @@ export function BookingProvider({ children }) {
       // Calculate no-show fee if applicable
       const appointmentDateTime = new Date(`${appt.appointmentDate}T${appt.appointmentTime}`);
       const now = new Date();
-      const hoursUntilAppointment = (appointmentDateTime - now) / (1000 * 60 * 60);
-      let noShowFee = null;
+      const hoursUntilAppointment = (appointmentDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+      let noShowFee: NoShowFee | null = null;
 
       if (NO_SHOW_FEE_STRUCTURE.enabled && hoursUntilAppointment < NO_SHOW_FEE_STRUCTURE.windowHours) {
         noShowFee = {
@@ -510,7 +622,7 @@ export function BookingProvider({ children }) {
     PRICING,
     SERVICE_TYPES,
     SPECIALISTS,
-    LAB_TESTS,
+    LAB_TESTS: labTests,
     APPOINTMENT_STATES,
     PAYMENT_STATES,
     SYMPTOM_DURATIONS,
@@ -527,7 +639,7 @@ export function BookingProvider({ children }) {
     processPayment,
     formatTimeDisplay,
   }), [
-    appointments, notifications,
+    appointments, notifications, labTests,
     getAvailability, createBooking, rescheduleAppointment, cancelBooking,
     getPatientAppointments, getClinicAppointments,
     addNotification, markNotificationRead, processPayment,

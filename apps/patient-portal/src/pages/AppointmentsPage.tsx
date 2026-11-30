@@ -18,7 +18,6 @@ import {
   Activity, CreditCard, Building2, Copy, Check,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { useBooking } from '@/context/BookingContext';
 import { useToast } from '@/components/ui/use-toast';
 import { fetchPatientAppointments, cancelAppointment } from '@/utils/supabaseQueries';
 import { getClinicUrl } from '@/utils/slugUtils';
@@ -41,145 +40,48 @@ const TABS = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
-function formatNaira(amount) {
+interface PatientAppointment {
+  id: string;
+  clinicId: number | string;
+  clinicName: string;
+  clinicType?: string;
+  clinicAddress?: string;
+  hospitalAddress?: string;
+  clinicImage?: string;
+  date: string;
+  appointmentDate?: string;
+  time: string;
+  displayTime?: string;
+  rawTime?: string;
+  status: string;
+  notes?: string | null;
+  bookingRef?: string;
+  symptoms?: string;
+  serviceLabel?: string;
+  amount?: number;
+  paymentStatus?: string;
+  createdAt?: string;
+}
+
+function formatNaira(amount: number) {
   return `₦${amount.toLocaleString()}`;
 }
 
-// ─── Reschedule Modal ─────────────────────────────────────────────────────────
-function RescheduleModal({ appointment, isOpen, onClose, onReschedule }) {
-  const booking = useBooking();
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedSlot, setSelectedSlot] = useState(null);
-
-  if (!isOpen || !appointment) return null;
-
-  const availability = booking.getAvailability(appointment.clinicId);
-  const availableSlots = availability.filter(s => !s.isBooked && s.id !== appointment.slotId);
-
-  // Group by date
-  const slotsByDate = {};
-  availableSlots.forEach(slot => {
-    if (!slotsByDate[slot.date]) {
-      slotsByDate[slot.date] = { date: slot.date, dayName: slot.dayName, slots: [] };
-    }
-    slotsByDate[slot.date].slots.push(slot);
-  });
-  const dateGroups = Object.values(slotsByDate).sort((a, b) => a.date.localeCompare(b.date));
-
-  const selectedDaySlots = selectedDate
-    ? dateGroups.find(d => d.date === selectedDate)?.slots || []
-    : [];
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-gray-900">Reschedule Appointment</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Select a new date and time</p>
-          </div>
-          <button onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100 transition">
-            <X className="w-5 h-5 text-gray-400" />
-          </button>
-        </div>
-
-        {/* Current appointment info */}
-        <div className="px-5 pt-4 pb-2">
-          <div className="bg-gray-50 rounded-xl p-3 text-sm">
-            <p className="text-xs text-gray-500 font-medium mb-1">Current appointment</p>
-            <p className="font-semibold text-gray-800">
-              {appointment.dayName || ''}, {appointment.date} at {appointment.displayTime || appointment.time}
-            </p>
-          </div>
-        </div>
-
-        {/* Date selector */}
-        <div className="px-5 pt-3 pb-2">
-          <p className="text-sm font-semibold text-gray-700 mb-2">New date</p>
-          <div className="flex gap-2 overflow-x-auto pb-2">
-            {dateGroups.slice(0, 10).map((day) => {
-              const dateObj = new Date(day.date + 'T00:00:00');
-              const isSelected = day.date === selectedDate;
-              return (
-                <button
-                  key={day.date}
-                  onClick={() => { setSelectedDate(day.date); setSelectedSlot(null); }}
-                  className={`flex-shrink-0 flex flex-col items-center w-16 py-2.5 rounded-xl transition-all ${
-                    isSelected
-                      ? 'bg-blue-500 text-white shadow-md'
-                      : 'bg-gray-50 text-gray-700 hover:bg-blue-50'
-                  }`}
-                >
-                  <span className={`text-[10px] font-bold uppercase ${isSelected ? 'text-blue-100' : 'text-gray-400'}`}>
-                    {day.dayName.slice(0, 3)}
-                  </span>
-                  <span className={`text-base font-bold ${isSelected ? 'text-white' : 'text-gray-900'}`}>
-                    {dateObj.getDate()}
-                  </span>
-                  <span className={`text-[9px] ${isSelected ? 'text-blue-200' : 'text-emerald-500'}`}>
-                    {day.slots.length} slots
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Time slots */}
-        <div className="flex-1 overflow-y-auto px-5 pb-4">
-          {selectedDate && (
-            <>
-              <p className="text-sm font-semibold text-gray-700 mb-2">New time</p>
-              <div className="grid grid-cols-3 gap-2">
-                {selectedDaySlots.map((slot) => (
-                  <button
-                    key={slot.id}
-                    onClick={() => setSelectedSlot(slot)}
-                    className={`py-2.5 rounded-xl text-xs font-medium transition-all ${
-                      selectedSlot?.id === slot.id
-                        ? 'bg-blue-500 text-white shadow-md'
-                        : 'bg-gray-50 text-gray-700 hover:bg-blue-50'
-                    }`}
-                  >
-                    {slot.displayTime}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="p-5 border-t border-gray-100 flex gap-3">
-          <button onClick={onClose} className="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-50 transition">
-            Cancel
-          </button>
-          <button
-            onClick={() => selectedSlot && onReschedule(appointment.appointmentId, selectedSlot)}
-            disabled={!selectedSlot}
-            className="flex-1 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 text-white font-semibold text-sm shadow-md hover:shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Confirm Reschedule
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
+// TODO: Implement Supabase-based rescheduling modal
 
 // ─── Appointment card ─────────────────────────────────────────────────────────
-function AppointmentCard({ appointment, onCancel, onReschedule, isCancelling, isLocal }) {
+function AppointmentCard({
+  appointment,
+  onCancel,
+  isCancelling,
+}: {
+  appointment: PatientAppointment;
+  onCancel: (id: string) => void;
+  isCancelling: boolean;
+}) {
   const s = STATUS_STYLES[appointment.status] || STATUS_STYLES.pending;
   const StatusIcon = s.icon;
   const canCancel = ['pending', 'confirmed'].includes(appointment.status);
-  const canReschedule = isLocal && ['confirmed'].includes(appointment.status);
 
   const formattedDate = appointment.date
     ? new Date(appointment.date + 'T00:00:00').toLocaleDateString('en-US', {
@@ -206,7 +108,7 @@ function AppointmentCard({ appointment, onCancel, onReschedule, isCancelling, is
               src={appointment.clinicImage}
               alt={appointment.clinicName}
               className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-              onError={(e) => { e.target.style.display = 'none'; }}
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
           </div>
 
@@ -257,10 +159,10 @@ function AppointmentCard({ appointment, onCancel, onReschedule, isCancelling, is
             )}
 
             {/* Price */}
-            {appointment.amount > 0 && (
+            {(appointment.amount ?? 0) > 0 && (
               <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-500">
                 <CreditCard className="w-3 h-3" />
-                <span className="font-semibold text-gray-700">{formatNaira(appointment.amount)}</span>
+                <span className="font-semibold text-gray-700">{formatNaira(appointment.amount ?? 0)}</span>
                 {appointment.paymentStatus === 'completed' && (
                   <span className="text-emerald-600 font-bold">• Paid</span>
                 )}
@@ -286,7 +188,7 @@ function AppointmentCard({ appointment, onCancel, onReschedule, isCancelling, is
         </div>
 
         {/* Actions */}
-        {(canCancel || canReschedule) && (
+        {canCancel && (
           <div className="mt-4 pt-3 border-t border-gray-50 flex items-center justify-between">
             {isUpcoming && (
               <span className="text-[10px] uppercase tracking-wider font-bold text-blue-500 flex items-center gap-1">
@@ -295,31 +197,20 @@ function AppointmentCard({ appointment, onCancel, onReschedule, isCancelling, is
               </span>
             )}
             <div className="ml-auto flex items-center gap-2">
-              {canReschedule && (
-                <button
-                  onClick={() => onReschedule(appointment)}
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition flex items-center gap-1"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  Reschedule
-                </button>
-              )}
-              {canCancel && (
-                <button
-                  onClick={() => onCancel(appointment.id || appointment.appointmentId)}
-                  disabled={isCancelling}
-                  className="text-xs font-semibold text-red-500 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg transition disabled:opacity-50"
-                >
-                  {isCancelling ? (
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-3 h-3 border-2 border-red-300 border-t-transparent rounded-full animate-spin" />
-                      Cancelling…
-                    </span>
-                  ) : (
-                    'Cancel'
-                  )}
-                </button>
-              )}
+              <button
+                onClick={() => onCancel(appointment.id)}
+                disabled={isCancelling}
+                className="text-xs font-semibold text-red-500 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg transition disabled:opacity-50"
+              >
+                {isCancelling ? (
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 border-2 border-red-300 border-t-transparent rounded-full animate-spin" />
+                    Cancelling…
+                  </span>
+                ) : (
+                  'Cancel'
+                )}
+              </button>
             </div>
           </div>
         )}
@@ -353,16 +244,14 @@ function SkeletonCard() {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function AppointmentsPage() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
-  const booking = useBooking();
 
-  const [supabaseAppointments, setSupabaseAppointments] = useState([]);
+  const [supabaseAppointments, setSupabaseAppointments] = useState<PatientAppointment[]>([]);
   const [loading, setLoading] = useState(true);
-  const [cancellingId, setCancellingId] = useState(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [rescheduleTarget, setRescheduleTarget] = useState(null);
 
   // ── Load Supabase appointments ─────────────────────────────────────────────
   const loadAppointments = useCallback(async () => {
@@ -377,65 +266,18 @@ export default function AppointmentsPage() {
     loadAppointments();
   }, [loadAppointments]);
 
-  // ── Get local BookingContext appointments ───────────────────────────────────
-  const localAppointments = useMemo(() => {
-    const email = profile?.email || user?.email;
-    if (!email) return [];
-    return booking.getPatientAppointments(email).map(appt => ({
-      ...appt,
-      id: appt.appointmentId,
-      clinicId: appt.clinicId,
-      clinicName: appt.hospitalName,
-      clinicType: appt.bookingType === 'laboratory' ? 'Laboratory' :
-        appt.bookingType === 'specialist' ? `Specialist (${appt.specialistType || ''})` :
-        appt.bookingType === 'gp_preassessment' ? 'GP Preassessment' : 'General Practitioner',
-      serviceLabel: appt.bookingType === 'laboratory' ? 'Laboratory Test' :
-        appt.bookingType === 'specialist' ? 'Specialist Consultation' :
-        appt.bookingType === 'gp_preassessment' ? 'GP Preassessment' : 'GP Consultation',
-      clinicAddress: appt.hospitalAddress,
-      clinicImage: appt.hospitalImage,
-      date: appt.appointmentDate,
-      time: appt.displayTime || appt.appointmentTime,
-      displayTime: appt.displayTime,
-      rawTime: appt.appointmentTime,
-      status: appt.status,
-      notes: appt.symptoms,
-      symptoms: appt.symptoms,
-      amount: appt.amount,
-      bookingRef: appt.bookingRef,
-      paymentStatus: appt.paymentStatus,
-      isLocal: true,
-    }));
-  }, [booking, profile, user]);
-
-  // ── Merge all appointments ─────────────────────────────────────────────────
+  // ── Appointments (Supabase-only) ───────────────────────────────────────────
   const appointments = useMemo(() => {
-    const all = [
-      ...localAppointments,
-      ...supabaseAppointments.map(a => ({ ...a, isLocal: false })),
-    ];
-    // Sort by date descending
-    return all.sort((a, b) => {
+    return [...supabaseAppointments].sort((a, b) => {
       const dateA = a.date || a.appointmentDate || '';
       const dateB = b.date || b.appointmentDate || '';
       return dateB.localeCompare(dateA);
     });
-  }, [localAppointments, supabaseAppointments]);
+  }, [supabaseAppointments]);
 
   // ── Cancel ────────────────────────────────────────────────────────────────
-  const handleCancel = async (appointmentId) => {
+  const handleCancel = async (appointmentId: string) => {
     setCancellingId(appointmentId);
-
-    // Check if it's a local appointment
-    const localAppt = localAppointments.find(a => a.id === appointmentId);
-    if (localAppt) {
-      booking.cancelBooking(appointmentId);
-      toast({ title: 'Appointment cancelled', description: 'Your appointment has been cancelled and the slot released.' });
-      setCancellingId(null);
-      return;
-    }
-
-    // Supabase appointment
     const { error } = await cancelAppointment(appointmentId);
     if (error) {
       toast({ title: 'Error', description: error.message || 'Failed to cancel appointment.', variant: 'destructive' });
@@ -446,15 +288,7 @@ export default function AppointmentsPage() {
     setCancellingId(null);
   };
 
-  // ── Reschedule ────────────────────────────────────────────────────────────
-  const handleReschedule = (appointmentId, newSlot) => {
-    booking.rescheduleAppointment(appointmentId, newSlot);
-    toast({
-      title: 'Appointment rescheduled',
-      description: `Your appointment has been moved to ${newSlot.dayName}, ${newSlot.date} at ${newSlot.displayTime}.`,
-    });
-    setRescheduleTarget(null);
-  };
+  // TODO: Implement Supabase-based rescheduling
 
   // ── Filter & search ─────────────────────────────────────────────────────
   const filteredAppointments = useMemo(() => {
@@ -539,37 +373,6 @@ export default function AppointmentsPage() {
               Book Appointment
             </Link>
           </motion.div>
-
-          {/* ── Notifications ─────────────────────────────────────────── */}
-          {booking.notifications.filter(n => n.type === 'reminder' && !n.read).length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-6 space-y-2"
-            >
-              {booking.notifications
-                .filter(n => n.type === 'reminder' && !n.read)
-                .slice(0, 3)
-                .map((notif) => (
-                  <div key={notif.id} className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
-                      <Clock className="w-4 h-4 text-amber-600" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-amber-800">{notif.title}</p>
-                      <p className="text-xs text-amber-700 mt-0.5">{notif.message}</p>
-                    </div>
-                    <button
-                      onClick={() => booking.markNotificationRead(notif.id)}
-                      className="text-xs text-amber-600 hover:text-amber-800 font-medium flex-shrink-0"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                ))
-              }
-            </motion.div>
-          )}
 
           {/* ── Stats row ───────────────────────────────────────────────── */}
           {!loading && appointments.length > 0 && (
@@ -664,9 +467,7 @@ export default function AppointmentsPage() {
                     key={appt.id}
                     appointment={appt}
                     onCancel={handleCancel}
-                    onReschedule={(apt) => setRescheduleTarget(apt)}
                     isCancelling={cancellingId === appt.id}
-                    isLocal={appt.isLocal}
                   />
                 ))}
               </div>
@@ -745,17 +546,7 @@ export default function AppointmentsPage() {
         </div>
       </div>
 
-      {/* Reschedule modal */}
-      <AnimatePresence>
-        {rescheduleTarget && (
-          <RescheduleModal
-            appointment={rescheduleTarget}
-            isOpen={!!rescheduleTarget}
-            onClose={() => setRescheduleTarget(null)}
-            onReschedule={handleReschedule}
-          />
-        )}
-      </AnimatePresence>
+      {/* TODO: Implement Supabase-based rescheduling modal */}
     </>
   );
 }

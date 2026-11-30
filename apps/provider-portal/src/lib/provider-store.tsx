@@ -7,8 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Building2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { supabase } from "./supabase";
 import * as api from "./supabase-services";
 import type {
   Appointment,
@@ -30,6 +32,7 @@ import type {
 
 interface StoreState {
   loading: boolean;
+  noClinic: boolean;
   hospital: Hospital | null;
   verificationSteps: VerificationStep[];
   doctors: Doctor[];
@@ -48,6 +51,7 @@ interface StoreState {
 
 const initialState: StoreState = {
   loading: true,
+  noClinic: false,
   hospital: null,
   verificationSteps: [],
   doctors: [],
@@ -104,61 +108,102 @@ export function ProviderStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | undefined;
+
     (async () => {
-      const [
-        hospital,
-        verificationSteps,
-        doctors,
-        schedules,
-        patients,
-        appointments,
-        encounters,
-        hmos,
-        authorizations,
-        tariffs,
-        notifications,
-        emr,
-        performance,
-        campaigns,
-      ] = await Promise.all([
-        api.getHospital(),
-        api.getVerificationSteps(),
-        api.getDoctors(),
-        api.getSchedules(),
-        api.getPatients(),
-        api.getAppointments(),
-        api.getEncounters(),
-        api.getHMOs(),
-        api.getAuthorizations(),
-        api.getTariffs(),
-        api.getNotifications(),
-        api.getEMRSync(),
-        api.getPerformance(),
-        api.getCampaigns(),
-      ]);
-      if (!active) return;
-      setState({
-        loading: false,
-        hospital,
-        verificationSteps,
-        doctors,
-        schedules,
-        patients,
-        appointments,
-        encounters,
-        hmos,
-        authorizations,
-        tariffs,
-        notifications,
-        emr,
-        performance,
-        campaigns,
-      });
+      try {
+        const [
+          hospital,
+          verificationSteps,
+          doctors,
+          schedules,
+          patients,
+          appointments,
+          encounters,
+          hmos,
+          authorizations,
+          tariffs,
+          notifications,
+          emr,
+          performance,
+          campaigns,
+        ] = await Promise.all([
+          api.getHospital(),
+          api.getVerificationSteps(),
+          api.getDoctors(),
+          api.getSchedules(),
+          api.getPatients(),
+          api.getAppointments(),
+          api.getEncounters(),
+          api.getHMOs(),
+          api.getAuthorizations(),
+          api.getTariffs(),
+          api.getNotifications(),
+          api.getEMRSync(),
+          api.getPerformance(),
+          api.getCampaigns(),
+        ]);
+        if (!active) return;
+        setState({
+          loading: false,
+          noClinic: false,
+          hospital,
+          verificationSteps,
+          doctors,
+          schedules,
+          patients,
+          appointments,
+          encounters,
+          hmos,
+          authorizations,
+          tariffs,
+          notifications,
+          emr,
+          performance,
+          campaigns,
+        });
+
+        const cid = hospital ? parseInt(hospital.id, 10) : null;
+        if (cid && !Number.isNaN(cid) && supabase) {
+          channel = supabase
+            .channel(`provider-appointments-${cid}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: "appointments",
+                filter: `clinic_id=eq.${cid}`,
+              },
+              async () => {
+                // Refresh appointments on any change
+                try {
+                  const updatedAppointments = await api.getAppointments();
+                  if (active) {
+                    patch({ appointments: updatedAppointments });
+                  }
+                } catch {}
+              },
+            )
+            .subscribe();
+        }
+      } catch (err) {
+        if (!active) return;
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes("No clinic found")) {
+          setState((prev) => ({ ...prev, loading: false, noClinic: true }));
+        } else {
+          setState((prev) => ({ ...prev, loading: false }));
+          toast.error("Failed to load provider data", { description: message });
+        }
+      }
     })();
+
     return () => {
       active = false;
+      if (channel) supabase?.removeChannel(channel);
     };
-  }, []);
+  }, [patch]);
 
   const refreshPerformance = useCallback(async () => {
     const performance = await api.getPerformance();
@@ -309,6 +354,29 @@ export function ProviderStoreProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [state, patch, refreshPerformance, refreshNotifications]);
+
+  if (state.noClinic) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="max-w-md text-center space-y-4">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-amber-50 flex items-center justify-center">
+            <Building2 className="w-8 h-8 text-amber-500" />
+          </div>
+          <h2 className="text-2xl font-bold text-foreground">Application Under Review</h2>
+          <p className="text-muted-foreground">
+            Your clinic application is currently being reviewed by the HealthProvida team.
+            You&apos;ll be notified once it&apos;s approved and you can start managing your practice.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            If you believe this is an error, please contact support at{" "}
+            <a href="mailto:support@healthprovida.com" className="text-primary underline">
+              support@healthprovida.com
+            </a>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
