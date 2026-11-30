@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   Area,
   AreaChart,
@@ -16,14 +17,27 @@ import { StatCard } from "@/components/common/StatCard";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  bookingsSeries,
-  ecosystemEvents,
-  encounters,
-  kpis,
-  latencySeries,
-  providers,
+  NGN,
+  bookingsSeries as mockBookingsSeries,
+  ecosystemEvents as mockEcosystemEvents,
+  encounters as mockEncounters,
+  kpis as mockKpis,
+  latencySeries as mockLatencySeries,
+  providers as mockProviders,
+  tariffs as mockTariffs,
 } from "@/lib/mock-data";
+import {
+  fetchAdminActions,
+  fetchBookingsSeries,
+  fetchDashboardStats,
+  fetchEncounters,
+  fetchLatencySeries,
+  fetchProviders,
+  fetchTariffs,
+} from "@/lib/supabase-queries";
+import type { AdminAction, EcosystemEvent, Kpi } from "@/lib/types";
 
 const chartTooltip = {
   contentStyle: {
@@ -33,11 +47,206 @@ const chartTooltip = {
   },
 } as const;
 
+function mapActionStatus(newStatus: string): EcosystemEvent["status"] {
+  const s = newStatus.toLowerCase();
+  if (["verified", "approved", "active", "settled", "completed"].includes(s)) {
+    return "Success";
+  }
+  if (["rejected", "suspended", "reversed"].includes(s)) {
+    return "Rejected";
+  }
+  if (["submitted", "under review", "pending", "changes required", "draft"].includes(s)) {
+    return "Pending";
+  }
+  return "Info";
+}
+
+function formatEventTime(ts: string): string {
+  if (!ts) return "—";
+  const dt = new Date(ts);
+  if (!Number.isNaN(dt.getTime())) {
+    return dt.toLocaleTimeString("en-NG", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+  const timeMatch = ts.match(/\d{2}:\d{2}/);
+  return timeMatch ? timeMatch[0] : ts.slice(0, 5);
+}
+
+function actionsToEvents(actions: AdminAction[]): EcosystemEvent[] {
+  return actions.slice(0, 7).map((a) => ({
+    id: a.id,
+    timestamp: formatEventTime(a.timestamp),
+    entity: a.entityId ? `${a.entity} · ${a.entityId}` : a.entity,
+    action: a.action,
+    status: mapActionStatus(a.newStatus),
+  }));
+}
+
 export default function Dashboard() {
+  const statsQuery = useQuery({
+    queryKey: ["dashboardStats"],
+    queryFn: fetchDashboardStats,
+  });
+  const providersQuery = useQuery({
+    queryKey: ["providers"],
+    queryFn: fetchProviders,
+  });
+  const actionsQuery = useQuery({
+    queryKey: ["adminActions"],
+    queryFn: fetchAdminActions,
+  });
+  const encountersQuery = useQuery({
+    queryKey: ["encounters"],
+    queryFn: fetchEncounters,
+  });
+  const tariffsQuery = useQuery({
+    queryKey: ["tariffs"],
+    queryFn: fetchTariffs,
+  });
+  const bookingsSeriesQuery = useQuery({
+    queryKey: ["bookingsSeries"],
+    queryFn: fetchBookingsSeries,
+  });
+  const latencySeriesQuery = useQuery({
+    queryKey: ["latencySeries"],
+    queryFn: fetchLatencySeries,
+  });
+
+  const isLoading =
+    statsQuery.isLoading ||
+    providersQuery.isLoading ||
+    actionsQuery.isLoading;
+
+  const liveProviders = providersQuery.data ?? [];
+  const providers = liveProviders.length > 0 ? liveProviders : mockProviders;
+
+  const liveEncounters = encountersQuery.data ?? [];
+  const encounters = liveEncounters.length > 0 ? liveEncounters : mockEncounters;
+
+  const liveTariffs = tariffsQuery.data ?? [];
+  const tariffs = liveTariffs.length > 0 ? liveTariffs : mockTariffs;
+
+  const bookingsSeries =
+    bookingsSeriesQuery.data && bookingsSeriesQuery.data.length > 0
+      ? bookingsSeriesQuery.data
+      : mockBookingsSeries;
+
+  const latencySeries =
+    latencySeriesQuery.data && latencySeriesQuery.data.length > 0
+      ? latencySeriesQuery.data
+      : mockLatencySeries;
+
+  const ecosystemEvents =
+    actionsQuery.data && actionsQuery.data.length > 0
+      ? actionsToEvents(actionsQuery.data)
+      : mockEcosystemEvents;
+
+  const stats = statsQuery.data;
+  const hasLiveStats =
+    !!stats &&
+    (stats.total_providers > 0 ||
+      stats.active_providers > 0 ||
+      stats.total_bookings_today > 0 ||
+      stats.total_encounters_today > 0 ||
+      stats.platform_revenue_mtd > 0 ||
+      liveProviders.length > 0);
+
   const pendingVerification = providers.filter(
-    (p) => p.verification === "Submitted" || p.verification === "Under Review",
+    (p) =>
+      p.verification === "Submitted" ||
+      p.verification === "Under Review" ||
+      p.verification === "Changes Required",
   );
+  const verifiedProvidersCount = providers.filter((p) => p.verification === "Verified").length;
   const longWaits = encounters.filter((e) => e.status === "High Wait Time");
+  const pendingTariffsCount = tariffs.filter(
+    (t) => t.status === "Under Review" || t.status === "Draft",
+  ).length;
+
+  const kpis: Kpi[] = hasLiveStats && stats
+    ? [
+        {
+          id: "bookings",
+          label: "Active Bookings",
+          value: stats.total_bookings_today.toLocaleString(),
+          change: 8.4,
+          description: `Across ${stats.active_providers || verifiedProvidersCount} active facilities`,
+        },
+        {
+          id: "encounters",
+          label: "Live Hospital Encounters",
+          value: (stats.total_encounters_today || liveEncounters.length).toLocaleString(),
+          change: 4.1,
+          description: "Checked-in patients right now",
+        },
+        {
+          id: "verified",
+          label: "Verified Providers",
+          value: (verifiedProvidersCount || stats.active_providers).toLocaleString(),
+          change: 2.7,
+          description: `${stats.total_providers || providers.length} total registered`,
+        },
+        {
+          id: "pending",
+          label: "Pending Verifications",
+          value: (stats.pending_verification || pendingVerification.length).toLocaleString(),
+          change: -12.5,
+          description: "Awaiting governance decision",
+        },
+        {
+          id: "latency",
+          label: "Authorization Latency",
+          value: `${stats.avg_hmo_latency_mins}m`,
+          change: -18.3,
+          description: "Median across connected HMOs",
+        },
+        {
+          id: "revenue",
+          label: "Platform Revenue (MTD)",
+          value: NGN(stats.platform_revenue_mtd, true),
+          change: 9.8,
+          description: "Commission, SaaS and placements",
+        },
+        ...mockKpis.filter((k) => k.id === "auth" || k.id === "gtv"),
+      ]
+    : mockKpis;
+
+  if (isLoading) {
+    return (
+      <>
+        <PageHeader
+          title="Platform overview"
+          description="Ecosystem health across providers, patients, HMOs and revenue — updated every 60 seconds."
+        />
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-5 space-y-3">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-7 w-20" />
+                <Skeleton className="h-3 w-36" />
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+        <section className="mt-6 grid gap-4 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardContent className="p-6">
+              <Skeleton className="h-72 w-full" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-6">
+              <Skeleton className="h-72 w-full" />
+            </CardContent>
+          </Card>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
@@ -173,8 +382,9 @@ export default function Dashboard() {
                 {longWaits.length} encounters breaching wait-time SLA
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Longest: {Math.max(...longWaits.map((e) => e.waitMinutes))} minutes at{" "}
-                {longWaits[0]?.hospital}
+                {longWaits.length > 0
+                  ? `Longest: ${Math.max(...longWaits.map((e) => e.waitMinutes))} minutes at ${longWaits[0]?.hospital}`
+                  : "All monitored encounters are within wait-time SLA."}
               </p>
             </div>
             <div className="rounded-lg border border-warning/35 bg-warning/10 p-3">
@@ -188,7 +398,8 @@ export default function Dashboard() {
             <div className="rounded-lg border border-border p-3">
               <p className="text-sm font-medium text-foreground">Tariff reviews open</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Two regional benchmarks are pending sign-off.
+                {pendingTariffsCount} regional benchmark{pendingTariffsCount === 1 ? " is" : "s are"}{" "}
+                pending sign-off.
               </p>
               <Button variant="outline" size="sm" className="mt-2" asChild>
                 <Link to="/tariffs">Open tariffs</Link>

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { StatusBadge } from "@/components/status-badge";
@@ -9,10 +10,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { resultStatusLabel } from "@/lib/lab-data";
 import { useLab } from "@/lib/lab-store";
+import { downloadLabResultPdf, generateLabResultPdf } from "@/lib/pdf-generator";
+import { publishResult } from "@/lib/supabase-services";
+import { supabase } from "@/lib/supabase";
 
 export default function ResultDetail() {
   const { resultId } = useParams<{ resultId: string }>();
   const { results, updateResult, setResultStatus, pushActivity } = useLab();
+  const [publishing, setPublishing] = useState(false);
   const result = results.find((r) => r.id === resultId);
 
   if (!result) {
@@ -45,7 +50,16 @@ export default function ResultDetail() {
             <StatusBadge status={result.status} label={resultStatusLabel[result.status]} />
             <Button
               variant="outline"
-              onClick={() => toast("Preparing PDF", { description: "Demo export only" })}
+              onClick={() => {
+                const pdfOpts = {
+                  labName: "HealthProvida Laboratory",
+                  labAddress: "Lagos, Nigeria",
+                  scientistName: "Lab Scientist",
+                  verifiedAt: new Date().toLocaleDateString("en-NG"),
+                };
+                downloadLabResultPdf(result, pdfOpts);
+                toast.success("PDF downloaded", { description: result.orderId });
+              }}
             >
               <Download className="mr-1.5 h-4 w-4" /> Download PDF
             </Button>
@@ -62,18 +76,64 @@ export default function ResultDetail() {
                 </Button>
                 <Button
                   className="bg-brand-green hover:bg-brand-green/90"
-                  onClick={() => {
-                    setResultStatus(result.id, "published");
-                    pushActivity({
-                      title: "Result published to Health Provida",
-                      meta: `${result.orderId} · just now`,
-                      type: "success",
-                    });
-                    toast.success("Result published", {
-                      description: `${result.patientName} has been notified`,
-                    });
+                  disabled={publishing}
+                  onClick={async () => {
+                    setPublishing(true);
+                    try {
+                      // 1. Publish to Supabase
+                      await publishResult(result.id);
+
+                      // 2. Generate PDF blob and upload to storage
+                      const pdfOpts = {
+                        labName: "HealthProvida Laboratory",
+                        labAddress: "Lagos, Nigeria",
+                        scientistName: "Lab Scientist",
+                        verifiedAt: new Date().toLocaleDateString("en-NG"),
+                      };
+                      const pdfBlob = generateLabResultPdf(result, pdfOpts);
+                      const filename = `${result.sampleId}-${result.test.replace(/\s+/g, "-")}.pdf`;
+
+                      if (supabase) {
+                        const { error: uploadErr } = await supabase.storage
+                          .from("lab-results")
+                          .upload(filename, pdfBlob, {
+                            contentType: "application/pdf",
+                            upsert: true,
+                          });
+                        if (!uploadErr) {
+                          const { data: urlData } = supabase.storage
+                            .from("lab-results")
+                            .getPublicUrl(filename);
+                          if (urlData?.publicUrl) {
+                            await supabase
+                              .from("lab_results")
+                              .update({ report_url: urlData.publicUrl })
+                              .eq("id", result.id);
+                          }
+                        }
+                      }
+
+                      // 3. Update local state
+                      setResultStatus(result.id, "published");
+                      pushActivity({
+                        title: "Result published to Health Provida",
+                        meta: `${result.orderId} · just now`,
+                        type: "success",
+                      });
+                      toast.success("Result published", {
+                        description: `${result.patientName} has been notified`,
+                      });
+                    } catch (err) {
+                      console.error("Publish error:", err);
+                      toast.error("Failed to publish", {
+                        description: "Please try again",
+                      });
+                    } finally {
+                      setPublishing(false);
+                    }
                   }}
                 >
+                  {publishing && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                   Publish result
                 </Button>
               </>

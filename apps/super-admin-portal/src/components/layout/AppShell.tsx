@@ -1,7 +1,8 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Bell, Menu, Search, X } from "lucide-react";
 import { useState } from "react";
 
+import { useAuth } from "@/context/AuthContext";
 import { BRAND_ICON, BRAND_LOGO } from "@/lib/brand";
 import { notifications } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,24 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, role, fullName, signOut } = useAuth();
   const unread = notifications.filter((n) => n.unread).length;
+
+  const displayName = fullName?.trim() || user?.email?.split("@")[0] || "Admin User";
+  const displayEmail = user?.email ?? "admin@healthprovida.ng";
+  const displayRole = role === "super_admin" ? "Super Admin" : "Admin";
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "AD";
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/login", { replace: true });
+  };
 
   const segments = pathname.split("/").filter(Boolean);
   const base = segments.length ? `/${segments[0]}` : "/";
@@ -203,16 +221,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 text-left transition-colors hover:bg-accent">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                  AO
+                  {initials}
                 </span>
                 <span className="hidden leading-tight sm:block">
-                  <span className="block text-xs font-medium">Adaeze Okafor</span>
-                  <span className="block text-[10px] text-muted-foreground">Super Admin</span>
+                  <span className="block text-xs font-medium">{displayName}</span>
+                  <span className="block text-[10px] text-muted-foreground">{displayRole}</span>
                 </span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>adaeze.okafor@healthprovida.ng</DropdownMenuLabel>
+              <DropdownMenuLabel className="truncate">{displayEmail}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link to="/settings">Portal settings</Link>
@@ -221,7 +239,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link to="/admin-users">Admin users</Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Sign out</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void handleSignOut()}>
+                Sign out
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </header>

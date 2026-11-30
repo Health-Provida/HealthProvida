@@ -1,5 +1,6 @@
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/common/PageHeader";
@@ -23,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -32,22 +34,41 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { NGN, tariffs as seedTariffs } from "@/lib/mock-data";
-import type { Tariff } from "@/lib/types";
+import { fetchTariffs, upsertTariff } from "@/lib/supabase-queries";
+import type { Region, Tariff, TariffCategory, TariffStatus } from "@/lib/types";
 
 const ALL = "All";
-const CATEGORIES = ["Consultation", "Laboratory", "Procedures"] as const;
+const CATEGORIES: TariffCategory[] = ["Consultation", "Laboratory", "Procedures"];
+const REGIONS: Region[] = [
+  "South-West",
+  "South-South",
+  "South-East",
+  "North-Central",
+  "North-West",
+  "North-East",
+];
+const STATUSES: TariffStatus[] = ["Active", "Draft", "Under Review", "Retired"];
 
 export default function Tariffs() {
-  const [rows, setRows] = useState<Tariff[]>(seedTariffs);
+  const queryClient = useQueryClient();
+  const [localRows, setLocalRows] = useState<Tariff[] | null>(null);
   const [category, setCategory] = useState<string>(ALL);
   const [region, setRegion] = useState<string>(ALL);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Tariff | null>(null);
   const [open, setOpen] = useState(false);
 
+  const { data, isLoading } = useQuery({
+    queryKey: ["tariffs"],
+    queryFn: fetchTariffs,
+  });
+
+  const baseRows = data && data.length > 0 ? data : seedTariffs;
+  const rows = localRows ?? baseRows;
+
   const regions = useMemo(
-    () => [ALL, ...Array.from(new Set(seedTariffs.map((t) => t.region))).sort()],
-    [],
+    () => [ALL, ...Array.from(new Set(rows.map((t) => t.region))).sort()],
+    [rows],
   );
 
   const filtered = rows.filter(
@@ -58,6 +79,29 @@ export default function Tariffs() {
         t.service.toLowerCase().includes(query.toLowerCase()) ||
         t.code.toLowerCase().includes(query.toLowerCase())),
   );
+
+  const saveMutation = useMutation({
+    mutationFn: (tariff: Tariff) => upsertTariff(tariff),
+    onSuccess: (saved, submitted) => {
+      if (!saved) {
+        // Local fallback update when Supabase is unavailable or unseeded
+        setLocalRows((prev) => {
+          const current = prev ?? baseRows;
+          const exists = current.some((t) => t.id === submitted.id);
+          return exists
+            ? current.map((t) => (t.id === submitted.id ? submitted : t))
+            : [submitted, ...current];
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["tariffs"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboardStats"] });
+      setOpen(false);
+      toast.success(`${submitted.service} saved`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Failed to save tariff");
+    },
+  });
 
   const startNew = () => {
     setEditing({
@@ -71,9 +115,9 @@ export default function Tariffs() {
       min: 0,
       max: 0,
       status: "Draft",
-      effectiveDate: "2026-09-01",
-      updatedAt: "2026-08-21",
-      updatedBy: "Adaeze Okafor",
+      effectiveDate: new Date().toISOString().slice(0, 10),
+      updatedAt: new Date().toISOString().slice(0, 10),
+      updatedBy: "Super Admin",
       providersUsing: 0,
       history: [],
     });
@@ -90,12 +134,7 @@ export default function Tariffs() {
       toast.error("Benchmark must sit between the minimum and maximum price");
       return;
     }
-    setRows((prev) => {
-      const exists = prev.some((t) => t.id === editing.id);
-      return exists ? prev.map((t) => (t.id === editing.id ? editing : t)) : [editing, ...prev];
-    });
-    setOpen(false);
-    toast.success(`${editing.service} saved`);
+    saveMutation.mutate(editing);
   };
 
   return (
@@ -161,45 +200,79 @@ export default function Tariffs() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((t) => (
-                  <TableRow key={t.id}>
-                    <TableCell>
-                      <p className="font-medium">{t.service}</p>
-                      <p className="text-xs text-muted-foreground">{t.code}</p>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{t.category}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {t.region} · {t.state}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{NGN(t.benchmark)}</TableCell>
-                    <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-                      {NGN(t.min, true)} – {NGN(t.max, true)}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={t.status} />
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{t.providersUsing}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditing(t);
-                          setOpen(true);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
-                      No tariffs match these filters.
-                    </TableCell>
-                  </TableRow>
-                ) : null}
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell>
+                        <Skeleton className="h-4 w-48" />
+                        <Skeleton className="mt-1 h-3 w-24" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-4 w-24" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-4 w-28" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-4 w-16" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-4 w-24" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-4 w-10" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-8 w-12" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <>
+                    {filtered.map((t) => (
+                      <TableRow key={t.id}>
+                        <TableCell>
+                          <p className="font-medium">{t.service}</p>
+                          <p className="text-xs text-muted-foreground">{t.code}</p>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{t.category}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {t.region} · {t.state}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{NGN(t.benchmark)}</TableCell>
+                        <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
+                          {NGN(t.min, true)} – {NGN(t.max, true)}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={t.status} />
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{t.providersUsing}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditing(t);
+                              setOpen(true);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filtered.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                          No tariffs match these filters.
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </>
+                )}
               </TableBody>
             </Table>
           </div>
@@ -209,7 +282,9 @@ export default function Tariffs() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editing && rows.some((t) => t.id === editing.id) ? "Edit tariff" : "New tariff"}</DialogTitle>
+            <DialogTitle>
+              {editing && rows.some((t) => t.id === editing.id) ? "Edit tariff" : "New tariff"}
+            </DialogTitle>
             <DialogDescription>
               Benchmarks guide provider pricing and power out-of-band alerts.
             </DialogDescription>
@@ -231,6 +306,46 @@ export default function Tariffs() {
                   value={editing.code}
                   onChange={(e) => setEditing({ ...editing, code: e.target.value })}
                 />
+              </div>
+              <div>
+                <Label htmlFor="category">Category</Label>
+                <Select
+                  value={editing.category}
+                  onValueChange={(value) =>
+                    setEditing({ ...editing, category: value as TariffCategory })
+                  }
+                >
+                  <SelectTrigger id="category">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="region">Region</Label>
+                <Select
+                  value={editing.region}
+                  onValueChange={(value) =>
+                    setEditing({ ...editing, region: value as Region })
+                  }
+                >
+                  <SelectTrigger id="region">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REGIONS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <Label htmlFor="state">State</Label>
@@ -268,6 +383,26 @@ export default function Tariffs() {
                 />
               </div>
               <div>
+                <Label htmlFor="status">Status</Label>
+                <Select
+                  value={editing.status}
+                  onValueChange={(value) =>
+                    setEditing({ ...editing, status: value as TariffStatus })
+                  }
+                >
+                  <SelectTrigger id="status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="sm:col-span-2">
                 <Label htmlFor="effective">Effective date</Label>
                 <Input
                   id="effective"
@@ -279,10 +414,19 @@ export default function Tariffs() {
             </div>
           ) : null}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={saveMutation.isPending}>
               Cancel
             </Button>
-            <Button onClick={save}>Save tariff</Button>
+            <Button onClick={save} disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                "Save tariff"
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

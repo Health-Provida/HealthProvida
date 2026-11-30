@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { Download, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -14,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -22,8 +25,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { providers } from "@/lib/mock-data";
-import { toast } from "sonner";
+import { providers as mockProviders } from "@/lib/mock-data";
+import { fetchProviders } from "@/lib/supabase-queries";
 
 const ALL = "All";
 
@@ -33,9 +36,16 @@ export default function ProvidersIndex() {
   const [status, setStatus] = useState(ALL);
   const [verification, setVerification] = useState(ALL);
 
+  const { data, isLoading } = useQuery({
+    queryKey: ["providers"],
+    queryFn: fetchProviders,
+  });
+
+  const providers = data && data.length > 0 ? data : mockProviders;
+
   const states = useMemo(
     () => [ALL, ...Array.from(new Set(providers.map((p) => p.state))).sort()],
-    [],
+    [providers],
   );
 
   const rows = providers.filter((p) => {
@@ -136,51 +146,88 @@ export default function ProvidersIndex() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell>
-                      <Link
-                        to={`/providers/${p.id}`}
-                        className="font-medium text-foreground hover:text-primary"
-                      >
-                        {p.name}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">{p.id}</p>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {p.city}, {p.state}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{p.type}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={p.verification} />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={p.visibility} />
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{p.hmoNetworks}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {p.averageRating.toFixed(1)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{p.popularityScore}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link to={`/providers/${p.id}`}>View</Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {rows.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
-                      No facilities match these filters.
-                    </TableCell>
-                  </TableRow>
-                ) : null}
+                {isLoading ? (
+                  Array.from({ length: 6 }).map((_, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell>
+                        <Skeleton className="h-4 w-44" />
+                        <Skeleton className="mt-1 h-3 w-20" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-4 w-28" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-4 w-28" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-5 w-20 rounded-full" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-4 w-8" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-4 w-8" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-4 w-12" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Skeleton className="ml-auto h-8 w-12" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <>
+                    {rows.map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell>
+                          <Link
+                            to={`/providers/${p.id}`}
+                            className="font-medium text-foreground hover:text-primary"
+                          >
+                            {p.name}
+                          </Link>
+                          <p className="text-xs text-muted-foreground">{p.id}</p>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {p.city}, {p.state}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{p.type}</TableCell>
+                        <TableCell>
+                          <StatusBadge status={p.verification} />
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={p.visibility} />
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{p.hmoNetworks}</TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {p.averageRating.toFixed(1)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{p.popularityScore}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link to={`/providers/${p.id}`}>View</Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {rows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
+                          No facilities match these filters.
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </>
+                )}
               </TableBody>
             </Table>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            Showing {rows.length} of {providers.length} facilities
+            {isLoading ? "Loading facilities…" : `Showing ${rows.length} of ${providers.length} facilities`}
           </p>
         </CardContent>
       </Card>

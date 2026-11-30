@@ -4,11 +4,15 @@ import {
   BarChart3,
   Building2,
   CreditCard,
+  FileText,
+  Image,
   LayoutDashboard,
+  MessageCircle,
   Megaphone,
   ReceiptText,
   Settings,
   ShieldCheck,
+  Star,
   Stethoscope,
   Users,
 } from "lucide-react";
@@ -47,6 +51,14 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "Moderation",
+    items: [
+      { label: "Review Moderation", to: "/review-moderation", icon: Star },
+      { label: "Photo Moderation", to: "/photo-moderation", icon: Image },
+      { label: "Contact Messages", to: "/contact-messages", icon: MessageCircle },
+    ],
+  },
+  {
     label: "Operations",
     items: [
       { label: "Encounters", to: "/encounters", icon: Stethoscope },
@@ -59,6 +71,9 @@ export const navGroups: NavGroup[] = [
     label: "Administration",
     items: [
       { label: "Admin Users", to: "/admin-users", icon: Users },
+      { label: "User Management", to: "/users", icon: Users },
+      { label: "HMO Management", to: "/hmo-management", icon: CreditCard },
+      { label: "Audit Log", to: "/audit-log", icon: FileText },
       { label: "Settings", to: "/settings", icon: Settings },
     ],
   },
@@ -77,5 +92,11 @@ export const routeTitles: Record<string, string> = {
   "/analytics": "Analytics",
   "/activity": "System Activity",
   "/admin-users": "Admin Users",
+  "/users": "User Management",
+  "/hmo-management": "HMO Management",
+  "/review-moderation": "Review Moderation",
+  "/photo-moderation": "Photo Moderation",
+  "/contact-messages": "Contact Messages",
+  "/audit-log": "Audit Log",
   "/settings": "Settings",
 };

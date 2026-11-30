@@ -7,6 +7,7 @@ import HomePage from '@/pages/HomePage';
 import AboutPage from '@/pages/AboutPage';
 import ServicesPage from '@/pages/ServicesPage';
 import JoinProviderPage from '@/pages/JoinProviderPage';
+import JoinLabPage from '@/pages/JoinLabPage';
 import ContactPage from '@/pages/ContactPage';
 import ClinicPage from '@/pages/ClinicPage';
 import ClinicPhotosPage from '@/pages/ClinicPhotosPage';
@@ -17,6 +18,7 @@ import AuthConfirmPage from '@/pages/AuthConfirmPage';
 import HelpCenterPage from '@/pages/HelpCenterPage';
 import WriteReviewPage from '@/pages/WriteReviewPage';
 import ProfilePage from '@/pages/ProfilePage';
+import LabResultsPage from '@/pages/LabResultsPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import SearchPage from '@/pages/SearchPage';
 import AppointmentsPage from '@/pages/AppointmentsPage';
@@ -93,6 +95,7 @@ function App() {
               <Route path="/emergency" element={<EmergencyTriagePage />} />
               <Route path="/map" element={<MapPage />} />
               <Route path="/join-provider" element={<ProtectedRoute><JoinProviderPage /></ProtectedRoute>} />
+              <Route path="/join-lab" element={<ProtectedRoute><JoinLabPage /></ProtectedRoute>} />
 
               {/* Public pages with header/footer */}
               <Route path="*" element={
@@ -122,6 +125,11 @@ function App() {
                       <Route path="/profile" element={
                         <ProtectedRoute>
                           <ProfilePage />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="/results" element={
+                        <ProtectedRoute>
+                          <LabResultsPage />
                         </ProtectedRoute>
                       } />
                       {/* Legal placeholder routes */}
