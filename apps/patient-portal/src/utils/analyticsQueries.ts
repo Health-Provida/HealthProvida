@@ -1,5 +1,5 @@
 /**
- * analyticsQueries.js
+ * analyticsQueries.ts
  * ──────────────────────────────────────────────────────────────
  * Aggregate queries for the provider analytics dashboard.
  * Computes appointment trends, review trends, status breakdowns,
@@ -8,10 +8,54 @@
  */
 import { supabase } from './supabase';
 
+export interface AnalyticsResult<T = any> {
+  data: T[];
+  error: any;
+}
+
+export interface AppointmentTrendPoint {
+  date: string;
+  total: number;
+  completed: number;
+  cancelled: number;
+  pending: number;
+  confirmed: number;
+}
+
+export interface StatusBreakdownItem {
+  status: string;
+  count: number;
+}
+
+export interface BusiestHourItem {
+  hour: string;
+  count: number;
+}
+
+export interface BusiestDayItem {
+  day: string;
+  count: number;
+}
+
+export interface RatingDistributionItem {
+  rating: number;
+  count: number;
+}
+
+export interface ReviewTrendPoint {
+  month: string;
+  count: number;
+  totalRating: number;
+  avgRating: string | null;
+}
+
 /**
  * Fetch appointment counts per day for the last N days.
  */
-export async function fetchAppointmentTrend(clinicId, days = 30) {
+export async function fetchAppointmentTrend(
+  clinicId: any,
+  days: number = 30
+): Promise<AnalyticsResult<AppointmentTrendPoint>> {
   if (!supabase || !clinicId) return { data: [], error: { message: 'Not configured' } };
 
   const startDate = new Date();
@@ -28,13 +72,13 @@ export async function fetchAppointmentTrend(clinicId, days = 30) {
   if (error) return { data: [], error };
 
   // Group by date
-  const byDate = {};
+  const byDate: Record<string, AppointmentTrendPoint> = {};
   for (let d = new Date(startDate); d <= new Date(); d.setDate(d.getDate() + 1)) {
     const key = d.toISOString().split('T')[0];
     byDate[key] = { date: key, total: 0, completed: 0, cancelled: 0, pending: 0, confirmed: 0 };
   }
 
-  (data || []).forEach((row) => {
+  (data || []).forEach((row: any) => {
     const key = row.appointment_date;
     if (!byDate[key]) byDate[key] = { date: key, total: 0, completed: 0, cancelled: 0, pending: 0, confirmed: 0 };
     byDate[key].total += 1;
@@ -50,7 +94,7 @@ export async function fetchAppointmentTrend(clinicId, days = 30) {
 /**
  * Fetch appointment status breakdown.
  */
-export async function fetchStatusBreakdown(clinicId) {
+export async function fetchStatusBreakdown(clinicId: any): Promise<AnalyticsResult<StatusBreakdownItem>> {
   if (!supabase || !clinicId) return { data: [], error: { message: 'Not configured' } };
 
   const { data, error } = await supabase
@@ -60,8 +104,8 @@ export async function fetchStatusBreakdown(clinicId) {
 
   if (error) return { data: [], error };
 
-  const counts = {};
-  (data || []).forEach((row) => {
+  const counts: Record<string, number> = {};
+  (data || []).forEach((row: any) => {
     counts[row.status] = (counts[row.status] || 0) + 1;
   });
 
@@ -72,7 +116,7 @@ export async function fetchStatusBreakdown(clinicId) {
 /**
  * Fetch busiest hours (appointment_time distribution).
  */
-export async function fetchBusiestHours(clinicId) {
+export async function fetchBusiestHours(clinicId: any): Promise<AnalyticsResult<BusiestHourItem>> {
   if (!supabase || !clinicId) return { data: [], error: { message: 'Not configured' } };
 
   const { data, error } = await supabase
@@ -83,8 +127,8 @@ export async function fetchBusiestHours(clinicId) {
 
   if (error) return { data: [], error };
 
-  const hourCounts = {};
-  (data || []).forEach((row) => {
+  const hourCounts: Record<string, number> = {};
+  (data || []).forEach((row: any) => {
     if (row.appointment_time) {
       const hour = parseInt(row.appointment_time.split(':')[0], 10);
       const label = `${hour.toString().padStart(2, '0')}:00`;
@@ -102,7 +146,7 @@ export async function fetchBusiestHours(clinicId) {
 /**
  * Fetch busiest days of the week.
  */
-export async function fetchBusiestDays(clinicId) {
+export async function fetchBusiestDays(clinicId: any): Promise<AnalyticsResult<BusiestDayItem>> {
   if (!supabase || !clinicId) return { data: [], error: { message: 'Not configured' } };
 
   const { data, error } = await supabase
@@ -114,10 +158,10 @@ export async function fetchBusiestDays(clinicId) {
   if (error) return { data: [], error };
 
   const dayOrder = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const dayCounts = {};
+  const dayCounts: Record<string, number> = {};
   dayOrder.forEach((d) => { dayCounts[d] = 0; });
 
-  (data || []).forEach((row) => {
+  (data || []).forEach((row: any) => {
     if (row.appointment_date) {
       const dayName = new Date(row.appointment_date).toLocaleDateString('en-US', { weekday: 'long' });
       dayCounts[dayName] = (dayCounts[dayName] || 0) + 1;
@@ -130,7 +174,7 @@ export async function fetchBusiestDays(clinicId) {
 /**
  * Fetch rating distribution (how many 1★, 2★, ... 5★).
  */
-export async function fetchRatingDistribution(clinicId) {
+export async function fetchRatingDistribution(clinicId: any): Promise<AnalyticsResult<RatingDistributionItem>> {
   if (!supabase || !clinicId) return { data: [], error: { message: 'Not configured' } };
 
   const { data, error } = await supabase
@@ -140,8 +184,8 @@ export async function fetchRatingDistribution(clinicId) {
 
   if (error) return { data: [], error };
 
-  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  (data || []).forEach((row) => {
+  const dist: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  (data || []).forEach((row: any) => {
     if (row.rating >= 1 && row.rating <= 5) dist[row.rating] += 1;
   });
 
@@ -154,7 +198,10 @@ export async function fetchRatingDistribution(clinicId) {
 /**
  * Fetch monthly review counts for the last N months.
  */
-export async function fetchReviewTrend(clinicId, months = 6) {
+export async function fetchReviewTrend(
+  clinicId: any,
+  months: number = 6
+): Promise<AnalyticsResult<ReviewTrendPoint>> {
   if (!supabase || !clinicId) return { data: [], error: { message: 'Not configured' } };
 
   const startDate = new Date();
@@ -170,7 +217,7 @@ export async function fetchReviewTrend(clinicId, months = 6) {
   if (error) return { data: [], error };
 
   // Group by month
-  const byMonth = {};
+  const byMonth: Record<string, { month: string; count: number; totalRating: number }> = {};
   for (let i = 0; i < months; i++) {
     const d = new Date();
     d.setMonth(d.getMonth() - (months - 1 - i));
@@ -179,7 +226,7 @@ export async function fetchReviewTrend(clinicId, months = 6) {
     byMonth[key] = { month: label, count: 0, totalRating: 0 };
   }
 
-  (data || []).forEach((row) => {
+  (data || []).forEach((row: any) => {
     const d = new Date(row.created_at);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     if (byMonth[key]) {

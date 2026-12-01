@@ -14,7 +14,7 @@ import { searchProviders } from '@/utils/searchEngine';
 
 // ── Helper: extract unique values from clinic array ──────────────────
 function extractUnique(clinics, key) {
-  const set = new Set();
+  const set = new Set<string>();
   clinics.forEach(c => {
     const arr = c[key];
     if (Array.isArray(arr)) arr.forEach(v => set.add(v));
@@ -213,9 +213,9 @@ export default function SearchPage() {
   const [searchInput, setSearchInput] = useState(initialQuery);
   const [locationQuery, setLocationQuery] = useState(initialLocation);
   const [locationInput, setLocationInput] = useState(initialLocation);
-  const [selectedHMOs, setSelectedHMOs] = useState([]);
-  const [selectedPracticeTypes, setSelectedPracticeTypes] = useState([]);
-  const [selectedSpecialties, setSelectedSpecialties] = useState([]);
+  const [selectedHMOs, setSelectedHMOs] = useState<string[]>([]);
+  const [selectedPracticeTypes, setSelectedPracticeTypes] = useState<string[]>([]);
+  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
   const [minRating, setMinRating] = useState(0);
   const [maxDistance, setMaxDistance] = useState(0); // 0 = any
   const [sortBy, setSortBy] = useState('relevance');
@@ -371,7 +371,7 @@ export default function SearchPage() {
     e?.preventDefault();
     const trimmed = searchInput.trim();
     setSearchQuery(trimmed);
-    const params = {};
+    const params: Record<string, string> = {};
     if (trimmed) params.q = trimmed;
     if (locationInput.trim()) params.location = locationInput.trim();
     setSearchParams(params);
@@ -379,7 +379,7 @@ export default function SearchPage() {
 
   // ── Count clinics per filter value ─────────────────────────────────
   const hmoCountMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, number> = {};
     clinics.forEach(c => {
       (c.supportedHMOs || []).forEach(hmo => {
         map[hmo] = (map[hmo] || 0) + 1;
@@ -389,7 +389,7 @@ export default function SearchPage() {
   }, [clinics]);
 
   const practiceTypeCountMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, number> = {};
     clinics.forEach(c => {
       if (c.practice_type) map[c.practice_type] = (map[c.practice_type] || 0) + 1;
     });
@@ -397,7 +397,7 @@ export default function SearchPage() {
   }, [clinics]);
 
   const specialtyCountMap = useMemo(() => {
-    const map = {};
+    const map: Record<string, number> = {};
     clinics.forEach(c => {
       (c.specialties || []).forEach(s => {
         map[s] = (map[s] || 0) + 1;

@@ -10,7 +10,7 @@ import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { fetchAllReviews, toggleReviewVerified, deleteReview } from '@/utils/adminQueries';
 
 export default function ReviewsModerationPage() {
-  const [reviews, setReviews] = useState([]);
+  const [reviews, setReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [ratingFilter, setRatingFilter] = useState('');

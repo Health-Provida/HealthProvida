@@ -41,7 +41,7 @@ const SERVICE_OPTIONS = [
 ];
 
 export default function ScheduleManagementPage() {
-  const [clinic, setClinic] = useState(null);
+  const [clinic, setClinic] = useState<any>(null);
   const [hours, setHours] = useState(DEFAULT_HOURS);
   const [slotDuration, setSlotDuration] = useState(30);
   const [slotStartDate, setSlotStartDate] = useState('');
@@ -49,7 +49,7 @@ export default function ScheduleManagementPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [message, setMessage] = useState(null);
+  const [message, setMessage] = useState<any>(null);
 
   // Doctor/service availability
   const [doctors, setDoctors] = useState([

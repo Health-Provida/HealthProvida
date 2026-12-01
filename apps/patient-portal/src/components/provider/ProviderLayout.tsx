@@ -25,7 +25,10 @@ const NAV_ITEMS = [
   { to: '/provider/settings',     icon: Settings,        label: 'Settings' },
 ];
 
-export default function ProviderLayout({ children, badges = {} }) {
+export default function ProviderLayout({ children, badges = {} }: {
+  children: React.ReactNode;
+  badges?: { pendingAppts?: number; [key: string]: number | undefined };
+}) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { profile, signOut } = useAuth();
@@ -76,7 +79,7 @@ export default function ProviderLayout({ children, badges = {} }) {
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const badge = item.badgeKey ? badges[item.badgeKey] : null;
+          const badge = item.badgeKey ? (badges[item.badgeKey] ?? 0) : 0;
           return (
             <NavLink
               key={item.to}
@@ -197,7 +200,7 @@ export default function ProviderLayout({ children, badges = {} }) {
             <div className="flex items-center gap-3 ml-auto">
               <button className="p-2 rounded-xl hover:bg-gray-100 transition relative">
                 <Bell className="w-5 h-5 text-gray-500" />
-                {badges.pendingAppts > 0 && (
+                {(badges.pendingAppts ?? 0) > 0 && (
                   <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500" />
                 )}
               </button>

@@ -12,6 +12,13 @@ import { useAuth } from '@/context/AuthContext';
 
 const ADMIN_ROLES = ['super_admin', 'admin', 'moderator'];
 
+interface ProtectedRouteProps {
+  requiredRole?: string;
+  allowedRoles?: string[];
+  requireAuth?: boolean;
+  children: React.ReactNode;
+}
+
 /**
  * @param {Object} props
  * @param {string} [props.requiredRole] - A specific role required ('admin', 'super_admin', 'moderator', 'provider')
@@ -24,7 +31,7 @@ export default function ProtectedRoute({
   allowedRoles,
   requireAuth = true, 
   children 
-}) {
+}: ProtectedRouteProps) {
   const { isAuthenticated, role, loading } = useAuth();
   const location = useLocation();
 

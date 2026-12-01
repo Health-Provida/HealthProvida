@@ -32,8 +32,8 @@ export default function ProviderSettingsPage() {
     emailMarketing: true,
   });
 
-  const [saving, setSaving] = useState(null); // which section is saving
-  const [message, setMessage] = useState(null);
+  const [saving, setSaving] = useState<any>(null); // which section is saving
+  const [message, setMessage] = useState<any>(null);
 
   useEffect(() => {
     if (profile) {
@@ -51,6 +51,7 @@ export default function ProviderSettingsPage() {
   }, [profile]);
 
   const handleSaveProfile = async () => {
+    if (!profile) return;
     setSaving('profile');
     setMessage(null);
 
@@ -110,6 +111,7 @@ export default function ProviderSettingsPage() {
   };
 
   const handleSaveNotifications = async () => {
+    if (!profile) return;
     setSaving('notifications');
     setMessage(null);
 

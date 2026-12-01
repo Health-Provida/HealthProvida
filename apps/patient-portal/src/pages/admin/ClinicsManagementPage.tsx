@@ -12,7 +12,7 @@ import { fetchAllClinics, toggleClinicField, deleteClinic } from '@/utils/adminQ
 import { useAuth } from '@/context/AuthContext';
 
 export default function ClinicsManagementPage() {
-  const [clinics, setClinics] = useState([]);
+  const [clinics, setClinics] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState('');
@@ -30,7 +30,7 @@ export default function ClinicsManagementPage() {
       active: activeFilter || undefined,
     });
     if (!error) {
-      setClinics(data);
+      setClinics(data ?? []);
       setTotalCount(count);
     }
     setLoading(false);

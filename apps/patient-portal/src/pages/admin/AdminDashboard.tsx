@@ -13,9 +13,9 @@ import StatCard from '@/components/admin/StatCard';
 import { fetchDashboardStats } from '@/utils/adminQueries';
 
 export default function AdminDashboard() {
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<any>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -225,7 +225,13 @@ export default function AdminDashboard() {
   );
 }
 
-function StatRow({ icon, label, value, color, onClick }) {
+function StatRow({ icon, label, value, color, onClick }: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | number;
+  color: string;
+  onClick?: () => void;
+}) {
   return (
     <div
       onClick={onClick}

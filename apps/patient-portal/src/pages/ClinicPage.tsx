@@ -21,7 +21,7 @@ const REVIEW_CATEGORIES = [
   { key: 'value_rating', label: 'Value', icon: ThumbsUp, bg: 'bg-emerald-50', text: 'text-emerald-600' },
 ];
 
-function getReviewCategorySummaries(reviews = [], clinicRating = 4.9) {
+function getReviewCategorySummaries(reviews: any[] = [], clinicRating: number = 4.9) {
   const baseScore = Number(clinicRating) || 4.9;
   return REVIEW_CATEGORIES.map((category) => {
     const ratings = reviews
@@ -40,7 +40,7 @@ function getReviewCategorySummaries(reviews = [], clinicRating = 4.9) {
   });
 }
 
-function RatingStars({ rating, className = 'w-4 h-4' }) {
+function RatingStars({ rating, className = 'w-4 h-4' }: { rating: number; className?: string }) {
   return (
     <div className="flex items-center gap-0.5" aria-label={`${rating.toFixed(1)} out of 5 stars`}>
       {Array.from({ length: 5 }, (_, index) => (
@@ -53,7 +53,7 @@ function RatingStars({ rating, className = 'w-4 h-4' }) {
   );
 }
 
-function ReviewsDialog({ clinic, isOpen, onClose, initialScrollTarget }) {
+function ReviewsDialog({ clinic, isOpen, onClose, initialScrollTarget }: { clinic: any; isOpen: boolean; onClose: () => void; initialScrollTarget: number | null }) {
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
 
@@ -73,7 +73,7 @@ function ReviewsDialog({ clinic, isOpen, onClose, initialScrollTarget }) {
   if (!isOpen || !clinic?.reviewHighlights) return null;
 
   const filteredReviews = searchQuery.trim()
-    ? clinic.reviewHighlights.filter(r =>
+    ? clinic.reviewHighlights.filter((r: any) =>
       r.text.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.author.toLowerCase().includes(searchQuery.toLowerCase())
     )
@@ -81,7 +81,7 @@ function ReviewsDialog({ clinic, isOpen, onClose, initialScrollTarget }) {
 
   // Calculate rating breakdown
   const ratingCounts = [0, 0, 0, 0, 0];
-  clinic.reviewHighlights.forEach(r => {
+  clinic.reviewHighlights.forEach((r: any) => {
     if (r.rating >= 1 && r.rating <= 5) ratingCounts[r.rating - 1]++;
   });
   const totalReviews = clinic.reviewHighlights.length;
@@ -190,7 +190,7 @@ function ReviewsDialog({ clinic, isOpen, onClose, initialScrollTarget }) {
           {/* Reviews List */}
           <div className="space-y-4">
             {filteredReviews.length > 0 ? (
-              filteredReviews.map((review, index) => {
+              filteredReviews.map((review: any, index: number) => {
                 const originalIndex = clinic.reviewHighlights.indexOf(review);
                 return (
                   <div
@@ -241,7 +241,7 @@ function ReviewsDialog({ clinic, isOpen, onClose, initialScrollTarget }) {
   );
 }
 
-function HowReviewsWorkModal({ isOpen, onClose }) {
+function HowReviewsWorkModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   if (!isOpen) return null;
   return (
     <div
@@ -300,19 +300,19 @@ function HowReviewsWorkModal({ isOpen, onClose }) {
   );
 }
 
-function AddressMenu({ clinic, directionsUrl, onScrollToMap, mobile = false }) {
+function AddressMenu({ clinic, directionsUrl, onScrollToMap, mobile = false }: { clinic: any; directionsUrl?: string; onScrollToMap?: () => void; mobile?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
-  const menuRef = useRef(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsOpen(false);
     };
-    const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
@@ -490,12 +490,12 @@ export default function ClinicPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const [clinic, setClinic] = useState(null);
-  const [galleryData, setGalleryData] = useState([]);
+  const [clinic, setClinic] = useState<any>(null);
+  const [galleryData, setGalleryData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
   const [showAllReviews, setShowAllReviews] = useState(false);
-  const [targetReviewIndex, setTargetReviewIndex] = useState(null);
+  const [targetReviewIndex, setTargetReviewIndex] = useState<number | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   // Share modal state
@@ -546,7 +546,7 @@ export default function ClinicPage() {
     return () => window.removeEventListener('scroll', handleWindowScroll);
   }, [clinic]);
 
-  const scrollToSection = (id) => {
+  const scrollToSection = (id: string) => {
     setActiveSection(id);
     const el = document.getElementById(id);
     if (el) {
@@ -560,7 +560,7 @@ export default function ClinicPage() {
     navigate(`${getClinicUrl(clinic)}/book`);
   };
 
-  const handleShowMore = (index) => {
+  const handleShowMore = (index: number) => {
     setTargetReviewIndex(index);
     setShowAllReviews(true);
   };
@@ -601,10 +601,15 @@ export default function ClinicPage() {
   useEffect(() => {
     let cancelled = false;
     async function loadData() {
+      const currentSlug = slug;
+      if (!currentSlug) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       const [clinicResult, galleryResult] = await Promise.all([
-        fetchClinicBySlug(slug),
+        fetchClinicBySlug(currentSlug),
         fetchGallery(),
       ]);
       if (cancelled) return;
@@ -628,9 +633,9 @@ export default function ClinicPage() {
   const flattenedGalleryImages = galleryData.flatMap(ward => ward.images);
   const gallery = [clinic?.image_src, ...flattenedGalleryImages].filter(Boolean);
 
-  const handleScroll = (e) => {
-    const scrollPosition = e.target.scrollLeft;
-    const imageWidth = e.target.clientWidth;
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const scrollPosition = e.currentTarget.scrollLeft;
+    const imageWidth = e.currentTarget.clientWidth;
     const newIndex = Math.round(scrollPosition / imageWidth);
     setCurrentImageIndex(newIndex);
   };
@@ -1040,7 +1045,7 @@ export default function ClinicPage() {
                 Specialties & Services
               </h2>
               <div className="flex flex-wrap gap-2">
-                {clinic.specialties.map((specialty, index) => (
+                {clinic.specialties.map((specialty: any, index: number) => (
                   <span
                     key={index}
                     className="px-4 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium"
@@ -1057,7 +1062,7 @@ export default function ClinicPage() {
                 Available Equipment & Facilities
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {clinic.equipment.map((item, index) => (
+                {clinic.equipment.map((item: any, index: number) => (
                   <div
                     key={index}
                     className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg text-gray-700"
@@ -1076,7 +1081,7 @@ export default function ClinicPage() {
                 Supported HMOs
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {clinic.supportedHMOs.map((hmo, index) => (
+                {clinic.supportedHMOs.map((hmo: any, index: number) => (
                   <div
                     key={index}
                     className="flex items-center gap-3 p-3 bg-green-50 rounded-lg text-gray-800"
@@ -1237,7 +1242,7 @@ export default function ClinicPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-6">
-                  {clinic.reviewHighlights.map((review, index) => (
+                  {clinic.reviewHighlights.map((review: any, index: number) => (
                     <div
                       key={index}
                       className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-100 hover:border-blue-200 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between relative group"

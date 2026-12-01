@@ -14,7 +14,7 @@ const SearchSection = () => {
   const [date, setDate] = useState('');
   
   const address = useLocation();
-  const searchRef = useRef(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
     // Check if we should scroll to search on page load
   useEffect(() => {
     if (address.state?.scrollToSearch && searchRef.current) {
@@ -30,6 +30,7 @@ const SearchSection = () => {
 
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [address.state]);
 
 
@@ -50,8 +51,8 @@ const SearchSection = () => {
                 Location
               </label> */}
               <div className="absolute inset-y-8 left-0 pl-3 flex items-center pointer-events-none">
-                        <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                        <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
                         </svg>
               </div>
               <input
@@ -96,8 +97,8 @@ const SearchSection = () => {
               />
             </div> */}
             
-            <div class="relative">
-                    <select id="sortSelect" class="w-full p-3 pr-10 border-2 border-secondary-light rounded-lg appearance-none focus:ring-2 focus:ring-primary-dark focus:border-primary-dark transition bg-white">
+            <div className="relative">
+                    <select id="sortSelect" className="w-full p-3 pr-10 border-2 border-secondary-light rounded-lg appearance-none focus:ring-2 focus:ring-primary-dark focus:border-primary-dark transition bg-white">
                         <option value="default">Sort by...</option>
                         <option value="distance-asc">Distance: Closest</option>
                         <option value="distance-desc">Distance: Farthest</option>
@@ -106,9 +107,9 @@ const SearchSection = () => {
                         <option value="name-asc">Name: A-Z</option>
                         <option value="name-desc">Name: Z-A</option>
                     </select>
-                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                        <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                         </svg>
                     </div>
                 </div>

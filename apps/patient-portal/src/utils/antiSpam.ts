@@ -97,7 +97,7 @@ export function formatRetryTime(ms) {
  * @returns {{ getLoadTime: () => number, isTooFast: (minMs?: number) => boolean }}
  */
 export function createTimestampTracker() {
-  let loadTime = null;
+  let loadTime: number | null = null;
 
   return {
     /** Record the form load time. Returns the timestamp. */

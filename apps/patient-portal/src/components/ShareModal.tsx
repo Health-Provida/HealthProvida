@@ -181,7 +181,7 @@ export default function ShareModal({
       ),
       onClick: handleEmbed,
     },
-    ...(navigator.share
+    ...(typeof navigator.share === 'function'
       ? [
           {
             id: 'more',

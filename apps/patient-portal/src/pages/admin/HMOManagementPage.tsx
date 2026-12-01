@@ -10,7 +10,7 @@ import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { fetchAllHMOs, createHMO, updateHMO, deleteHMO } from '@/utils/adminQueries';
 
 export default function HMOManagementPage() {
-  const [hmos, setHmos] = useState([]);
+  const [hmos, setHmos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [newName, setNewName] = useState('');
   const [addLoading, setAddLoading] = useState(false);

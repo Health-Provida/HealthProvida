@@ -26,7 +26,7 @@ function getActionInfo(action) {
 }
 
 export default function AuditLogPage() {
-  const [logs, setLogs] = useState([]);
+  const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [actionFilter, setActionFilter] = useState('');

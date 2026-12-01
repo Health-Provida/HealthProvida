@@ -2,6 +2,29 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { MapPin } from 'lucide-react';
 import { loadGoogleMaps, isGoogleMapsConfigured } from '@/utils/googleMaps';
 
+declare global {
+  interface Window {
+    google?: any;
+  }
+}
+
+export interface AddressAutocompleteProps {
+  value?: string;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+  onAddressSelect?: (
+    address: string,
+    lat: number,
+    lng: number,
+    city: string,
+    state: string
+  ) => void;
+  placeholder?: string;
+  required?: boolean;
+  className?: string;
+  inputClassName?: string;
+  name?: string;
+}
+
 /**
  * AddressAutocomplete
  * ──────────────────────────────────────────────────────────────
@@ -31,26 +54,29 @@ export default function AddressAutocomplete({
   className = '',
   inputClassName = '',
   name = 'address',
-}) {
-  const inputRef = useRef(null);
-  const autocompleteRef = useRef(null);
+}: AddressAutocompleteProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const autocompleteRef = useRef<any>(null);
   const [apiLoaded, setApiLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
   // Load the Google Maps API
   useEffect(() => {
-    if (!isGoogleMapsConfigured()) return;
+    if (!isGoogleMapsConfigured()) return undefined;
 
     let cancelled = false;
 
-    loadGoogleMaps()
-      .then((google) => {
-        if (cancelled || !google) return;
-        setApiLoaded(true);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
-      });
+    const mapsPromise = loadGoogleMaps();
+    if (mapsPromise) {
+      mapsPromise
+        .then((google) => {
+          if (cancelled || !google) return;
+          setApiLoaded(true);
+        })
+        .catch(() => {
+          if (!cancelled) setLoadError(true);
+        });
+    }
 
     return () => {
       cancelled = true;
@@ -59,10 +85,10 @@ export default function AddressAutocomplete({
 
   // Initialize autocomplete once API is loaded and input is mounted
   useEffect(() => {
-    if (!apiLoaded || !inputRef.current || autocompleteRef.current) return;
+    if (!apiLoaded || !inputRef.current || autocompleteRef.current) return undefined;
 
     const google = window.google;
-    if (!google?.maps?.places) return;
+    if (!google?.maps?.places) return undefined;
 
     const autocomplete = new google.maps.places.Autocomplete(inputRef.current, {
       types: ['address'],
@@ -111,10 +137,10 @@ export default function AddressAutocomplete({
   }, [apiLoaded, onAddressSelect]);
 
   // Prevent form submission when pressing Enter to select a suggestion
-  const handleKeyDown = useCallback((e) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       // If the autocomplete dropdown is open, prevent form submit
-      const pacContainer = document.querySelector('.pac-container');
+      const pacContainer = document.querySelector<HTMLElement>('.pac-container');
       if (pacContainer && pacContainer.style.display !== 'none') {
         e.preventDefault();
       }

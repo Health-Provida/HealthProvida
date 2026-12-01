@@ -4,7 +4,9 @@
  */
 import React from 'react';
 
-const toneClasses = {
+type BadgeTone = 'info' | 'success' | 'warning' | 'neutral' | 'danger';
+
+const toneClasses: Record<BadgeTone, string> = {
   info:    'bg-blue-50 text-blue-600 border-blue-200',
   success: 'bg-green-50 text-green-700 border-green-200',
   warning: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -12,7 +14,7 @@ const toneClasses = {
   danger:  'bg-red-50 text-red-600 border-red-200',
 };
 
-const dotClasses = {
+const dotClasses: Record<BadgeTone, string> = {
   info:    'bg-blue-600',
   success: 'bg-green-600',
   warning: 'bg-amber-500',
@@ -20,7 +22,7 @@ const dotClasses = {
   danger:  'bg-red-500',
 };
 
-const statusToneMap = {
+const statusToneMap: Record<string, BadgeTone> = {
   new: 'info',
   awaiting_sample: 'warning',
   awaiting: 'warning',
@@ -38,8 +40,14 @@ const statusToneMap = {
   active: 'success',
 };
 
-export default function StatusBadge({ status, label, className = '' }) {
-  const tone = statusToneMap[status] || 'neutral';
+export interface StatusBadgeProps {
+  status?: string | null;
+  label?: React.ReactNode;
+  className?: string;
+}
+
+export default function StatusBadge({ status, label, className = '' }: StatusBadgeProps) {
+  const tone: BadgeTone = (status && statusToneMap[status]) || 'neutral';
   return (
     <span
       className={

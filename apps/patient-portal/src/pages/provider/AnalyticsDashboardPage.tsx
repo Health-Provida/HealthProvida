@@ -24,13 +24,13 @@ const RATING_COLORS = { 5: '#10b981', 4: '#22c55e', 3: '#f59e0b', 2: '#f97316', 
 const BAR_GRADIENT = 'linear-gradient(180deg, #14b8a6, #0d9488)';
 
 export default function AnalyticsDashboardPage() {
-  const [clinicId, setClinicId] = useState(null);
-  const [trend, setTrend] = useState([]);
-  const [statusBreakdown, setStatusBreakdown] = useState([]);
-  const [busiestHours, setBusiestHours] = useState([]);
-  const [busiestDays, setBusiestDays] = useState([]);
-  const [ratingDist, setRatingDist] = useState([]);
-  const [reviewTrend, setReviewTrend] = useState([]);
+  const [clinicId, setClinicId] = useState<any>(null);
+  const [trend, setTrend] = useState<any[]>([]);
+  const [statusBreakdown, setStatusBreakdown] = useState<any[]>([]);
+  const [busiestHours, setBusiestHours] = useState<any[]>([]);
+  const [busiestDays, setBusiestDays] = useState<any[]>([]);
+  const [ratingDist, setRatingDist] = useState<any[]>([]);
+  const [reviewTrend, setReviewTrend] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState(30);
 
@@ -183,7 +183,12 @@ export default function AnalyticsDashboardPage() {
 
 // ─── Chart Card Wrapper ──────────────────────────────────────
 
-function ChartCard({ title, icon: Icon, children, span }) {
+function ChartCard({ title, icon: Icon, children, span = '' }: {
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+  span?: string;
+}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -225,7 +230,7 @@ function BarChartCSS({ data, valueKey, labelKey, color }) {
               animate={{ height: `${Math.max(pct, 2)}%` }}
               transition={{ duration: 0.5, delay: i * 0.02 }}
               className="w-full rounded-t-md min-h-[2px] group-hover:opacity-80 transition-opacity"
-              style={{ background: color }}
+              style={{ background: color } as any}
               title={`${d[labelKey]}: ${d[valueKey]}`}
             />
             <span className="text-[9px] text-gray-400 truncate w-full text-center leading-none">
@@ -303,7 +308,7 @@ function HorizontalBarChart({ data, labelKey, valueKey, colorMap, starLabel }) {
                 animate={{ width: `${pct}%` }}
                 transition={{ duration: 0.6 }}
                 className="h-full rounded-full"
-                style={{ background: colorMap?.[d[labelKey]] || '#14b8a6' }}
+                style={{ background: colorMap?.[d[labelKey]] || '#14b8a6' } as any}
               />
             </div>
             <span className="text-xs font-bold text-gray-700 tabular-nums w-8 text-right">{d[valueKey]}</span>

@@ -14,6 +14,7 @@ export interface Profile {
   email: string;
   phone: string | null;
   avatar_url: string | null;
+  promo_opt_out?: boolean | null;
   role: string;
   created_at: string;
   date_of_birth: string | null;

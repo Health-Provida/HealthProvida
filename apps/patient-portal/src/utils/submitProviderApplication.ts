@@ -53,7 +53,7 @@ export async function submitProviderApplication(formData) {
 
   try {
     // Upload facility images if provided
-    const facilityImageUrls = [];
+    const facilityImageUrls: string[] = [];
     if (Array.isArray(formData.facilityImages) && formData.facilityImages.length > 0) {
       for (const { file } of formData.facilityImages) {
         const fileExt = file.name.split('.').pop();

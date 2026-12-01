@@ -200,15 +200,15 @@ function AppointmentDetailDrawer({ appointment, isOpen, onClose }) {
 }
 
 export default function ProviderAppointmentsPage() {
-  const [clinicId, setClinicId] = useState(null);
-  const [appointments, setAppointments] = useState([]);
+  const [clinicId, setClinicId] = useState<any>(null);
+  const [appointments, setAppointments] = useState<any[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(null);
-  const [actionMenu, setActionMenu] = useState(null);
-  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [updating, setUpdating] = useState<any>(null);
+  const [actionMenu, setActionMenu] = useState<any>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<any>(null);
 
   const { user } = useAuth();
   const booking = useBooking();

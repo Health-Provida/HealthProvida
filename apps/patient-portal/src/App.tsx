@@ -1,41 +1,63 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from '@/components/ui/toaster';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import HomePage from '@/pages/HomePage';
-import AboutPage from '@/pages/AboutPage';
-import ServicesPage from '@/pages/ServicesPage';
-import JoinProviderPage from '@/pages/JoinProviderPage';
-import JoinLabPage from '@/pages/JoinLabPage';
-import ContactPage from '@/pages/ContactPage';
-import ClinicPage from '@/pages/ClinicPage';
-import ClinicPhotosPage from '@/pages/ClinicPhotosPage';
-import MapPage from '@/pages/MapPage';
-import FavoritesPage from '@/pages/FavoritesPage';
-import LoginPage from '@/pages/LoginPage';
-import AuthConfirmPage from '@/pages/AuthConfirmPage';
-import HelpCenterPage from '@/pages/HelpCenterPage';
-import WriteReviewPage from '@/pages/WriteReviewPage';
-import ProfilePage from '@/pages/ProfilePage';
-import LabResultsPage from '@/pages/LabResultsPage';
-import NotFoundPage from '@/pages/NotFoundPage';
-import SearchPage from '@/pages/SearchPage';
-import AppointmentsPage from '@/pages/AppointmentsPage';
-import MessagesPage from '@/pages/MessagesPage';
-import BookingPage from '@/pages/BookingPage';
-import EmergencyAEPage from '@/pages/EmergencyAEPage';
-import EmergencyTriagePage from '@/pages/EmergencyTriagePage';
 import ScrollToTop from '@/components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import MobileBottomNav from '@/components/MobileBottomNav';
-import AdminRouter from '@/pages/admin/AdminRouter';
-import ProviderRouter from '@/pages/provider/ProviderRouter';
-import LabRouter from '@/pages/lab/LabRouter';
 import { AuthProvider } from '@/context/AuthContext';
 import { FavoritesProvider } from '@/context/FavoritesContext';
 import { ClinicsProvider } from '@/context/ClinicsContext';
 import { BookingProvider } from '@/context/BookingContext';
+
+// ─── Critical-path pages (eager) ────────────────────────────────
+import HomePage from '@/pages/HomePage';
+import LoginPage from '@/pages/LoginPage';
+import AuthConfirmPage from '@/pages/AuthConfirmPage';
+
+// ─── Lazy-loaded pages ──────────────────────────────────────────
+const AboutPage = lazy(() => import('@/pages/AboutPage'));
+const ServicesPage = lazy(() => import('@/pages/ServicesPage'));
+const JoinProviderPage = lazy(() => import('@/pages/JoinProviderPage'));
+const JoinLabPage = lazy(() => import('@/pages/JoinLabPage'));
+const ContactPage = lazy(() => import('@/pages/ContactPage'));
+const ClinicPage = lazy(() => import('@/pages/ClinicPage'));
+const ClinicPhotosPage = lazy(() => import('@/pages/ClinicPhotosPage'));
+const MapPage = lazy(() => import('@/pages/MapPage'));
+const FavoritesPage = lazy(() => import('@/pages/FavoritesPage'));
+const HelpCenterPage = lazy(() => import('@/pages/HelpCenterPage'));
+const WriteReviewPage = lazy(() => import('@/pages/WriteReviewPage'));
+const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
+const LabResultsPage = lazy(() => import('@/pages/LabResultsPage'));
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+const SearchPage = lazy(() => import('@/pages/SearchPage'));
+const AppointmentsPage = lazy(() => import('@/pages/AppointmentsPage'));
+const MessagesPage = lazy(() => import('@/pages/MessagesPage'));
+const BookingPage = lazy(() => import('@/pages/BookingPage'));
+const EmergencyAEPage = lazy(() => import('@/pages/EmergencyAEPage'));
+const EmergencyTriagePage = lazy(() => import('@/pages/EmergencyTriagePage'));
+const TermsPage = lazy(() => import('@/pages/TermsPage'));
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
+const PaymentTermsPage = lazy(() => import('@/pages/PaymentTermsPage'));
+const NonDiscriminationPage = lazy(() => import('@/pages/NonDiscriminationPage'));
+
+// ─── Embedded portal routers (eager — they handle their own lazy loading) ──
+import AdminRouter from '@/pages/admin/AdminRouter';
+import ProviderRouter from '@/pages/provider/ProviderRouter';
+import LabRouter from '@/pages/lab/LabRouter';
+
+// ─── Page loader fallback ───────────────────────────────────────
+function PageLoader() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" />
+        <p className="text-sm text-gray-500">Loading…</p>
+      </div>
+    </div>
+  );
+}
 
 
 function App() {
@@ -47,6 +69,7 @@ function App() {
           <div className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-teal-50 flex flex-col">
             <ScrollToTop />
             <MobileBottomNav />
+            <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* Auth pages — no header/footer */}
               <Route path="/login" element={<LoginPage />} />
@@ -102,6 +125,7 @@ function App() {
                 <>
                   <Header />
                   <main className="flex-grow">
+                    <Suspense fallback={<PageLoader />}>
                     <Routes>
                       <Route path="/" element={<HomePage />} />
                       <Route path="/search" element={<SearchPage />} />
@@ -132,19 +156,21 @@ function App() {
                           <LabResultsPage />
                         </ProtectedRoute>
                       } />
-                      {/* Legal placeholder routes */}
-                      <Route path="/terms" element={<div className="container mx-auto px-4 py-16 text-center"><h1 className="text-3xl font-bold text-gray-900 mb-4">Terms of Service</h1><p className="text-gray-500">Coming soon.</p></div>} />
-                      <Route path="/payment-terms" element={<div className="container mx-auto px-4 py-16 text-center"><h1 className="text-3xl font-bold text-gray-900 mb-4">Payment Terms of Service</h1><p className="text-gray-500">Coming soon.</p></div>} />
-                      <Route path="/non-discrimination" element={<div className="container mx-auto px-4 py-16 text-center"><h1 className="text-3xl font-bold text-gray-900 mb-4">Non-discrimination Policy</h1><p className="text-gray-500">Coming soon.</p></div>} />
-                      <Route path="/privacy" element={<div className="container mx-auto px-4 py-16 text-center"><h1 className="text-3xl font-bold text-gray-900 mb-4">Privacy Policy</h1><p className="text-gray-500">Coming soon.</p></div>} />
+                      {/* Legal pages */}
+                      <Route path="/terms" element={<TermsPage />} />
+                      <Route path="/privacy" element={<PrivacyPage />} />
+                      <Route path="/payment-terms" element={<PaymentTermsPage />} />
+                      <Route path="/non-discrimination" element={<NonDiscriminationPage />} />
                       {/* 404 catch-all */}
                       <Route path="*" element={<NotFoundPage />} />
                     </Routes>
+                    </Suspense>
                   </main>
                   <Footer />
                 </>
               } />
             </Routes>
+            </Suspense>
             <Toaster />
           </div>
           </BookingProvider>

@@ -26,12 +26,12 @@ const STATUS_STYLES = {
 };
 
 export default function ProviderDashboard() {
-  const [clinic, setClinic] = useState(null);
-  const [stats, setStats] = useState(null);
-  const [appointments, setAppointments] = useState([]);
-  const [reviews, setReviews] = useState([]);
+  const [clinic, setClinic] = useState<any>(null);
+  const [stats, setStats] = useState<any>(null);
+  const [appointments, setAppointments] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<any>(null);
 
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -251,7 +251,14 @@ const STAT_COLORS = {
   teal: { bg: 'bg-teal-50', icon: 'text-teal-500', ring: 'ring-teal-100' },
 };
 
-function StatCard({ label, value, icon: Icon, color = 'blue', subtitle, onClick }) {
+function StatCard({ label, value, icon: Icon, color = 'blue', subtitle, onClick }: {
+  label: string;
+  value: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
+  color?: keyof typeof STAT_COLORS;
+  subtitle?: string | null;
+  onClick?: () => void;
+}) {
   const c = STAT_COLORS[color] || STAT_COLORS.blue;
   return (
     <motion.div

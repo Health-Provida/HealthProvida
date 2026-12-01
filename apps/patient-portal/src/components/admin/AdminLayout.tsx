@@ -13,7 +13,29 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const NAV_ITEMS = [
+type AdminRole = 'moderator' | 'admin' | 'super_admin';
+type BadgeKey = 'pendingApps' | 'unreadMsgs';
+
+interface NavItem {
+  to: string;
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  badgeKey?: BadgeKey;
+  minRole?: AdminRole;
+}
+
+export interface AdminBadges {
+  pendingApps?: number;
+  unreadMsgs?: number;
+  [key: string]: number | undefined;
+}
+
+export interface AdminLayoutProps {
+  children?: React.ReactNode;
+  badges?: AdminBadges;
+}
+
+const NAV_ITEMS: NavItem[] = [
   { to: '/admin/dashboard',      icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/admin/applications',   icon: FileText,        label: 'Applications', badgeKey: 'pendingApps' },
   { to: '/admin/clinics',        icon: Building2,       label: 'Clinics' },
@@ -26,14 +48,14 @@ const NAV_ITEMS = [
 ];
 
 // Role hierarchy for minRole checks
-const ROLE_LEVEL = { moderator: 1, admin: 2, super_admin: 3 };
+const ROLE_LEVEL: Record<string, number> = { moderator: 1, admin: 2, super_admin: 3 };
 
-function canAccess(userRole, minRole) {
+function canAccess(userRole: string | null | undefined, minRole?: string): boolean {
   if (!minRole) return true;
-  return (ROLE_LEVEL[userRole] || 0) >= (ROLE_LEVEL[minRole] || 0);
+  return (userRole ? ROLE_LEVEL[userRole] || 0 : 0) >= (ROLE_LEVEL[minRole] || 0);
 }
 
-export default function AdminLayout({ children, badges = {} }) {
+export default function AdminLayout({ children, badges = {} }: AdminLayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { profile, signOut, adminRole } = useAuth();
@@ -44,7 +66,7 @@ export default function AdminLayout({ children, badges = {} }) {
     navigate('/login');
   };
 
-  const navItemClass = ({ isActive }) => {
+  const navItemClass = ({ isActive }: { isActive: boolean }) => {
     const base = `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group`;
     if (isActive) {
       return `${base} bg-gradient-to-r from-blue-600/20 to-green-600/10 text-white`;
@@ -86,7 +108,7 @@ export default function AdminLayout({ children, badges = {} }) {
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {filteredNav.map((item) => {
           const Icon = item.icon;
-          const badge = item.badgeKey ? badges[item.badgeKey] : null;
+          const badge = item.badgeKey ? (badges[item.badgeKey] ?? 0) : 0;
           return (
             <NavLink
               key={item.to}

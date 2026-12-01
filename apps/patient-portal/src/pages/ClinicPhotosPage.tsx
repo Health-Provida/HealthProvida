@@ -6,11 +6,18 @@ import { fetchGallery } from '@/utils/supabaseQueries';
 import { commonGallery } from '@/components/ClinicGrid';
 import ShareModal from '@/components/ShareModal';
 
+interface GallerySection {
+  id: string;
+  title: string;
+  description?: string;
+  images: string[];
+}
+
 export default function ClinicPhotosPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { clinics } = useClinics();
-  const [galleryData, setGalleryData] = useState([]);
+  const [galleryData, setGalleryData] = useState<GallerySection[]>([]);
   const [galleryLoading, setGalleryLoading] = useState(true);
   const [activeSection, setActiveSection] = useState('');
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -18,16 +25,16 @@ export default function ClinicPhotosPage() {
   const [showShareModal, setShowShareModal] = useState(false);
 
   // Swipe state (touch)
-  const [touchStart, setTouchStart] = useState(null);
-  const [touchEnd, setTouchEnd] = useState(null);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const minSwipeDistance = 50;
 
-  const onTouchStart = (e) => {
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     setTouchEnd(null);
     setTouchStart(e.targetTouches[0].clientX);
   };
 
-  const onTouchMove = (e) => {
+  const onTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     setTouchEnd(e.targetTouches[0].clientX);
   };
 
@@ -39,15 +46,15 @@ export default function ClinicPhotosPage() {
   };
 
   // Swipe state (mouse drag)
-  const [mouseStart, setMouseStart] = useState(null);
+  const [mouseStart, setMouseStart] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const onMouseDown = (e) => {
+  const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     setMouseStart(e.clientX);
     setIsDragging(true);
   };
 
-  const onMouseUp = (e) => {
+  const onMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isDragging || mouseStart === null) return;
     const distance = mouseStart - e.clientX;
     if (distance > minSwipeDistance) handleNextImage();
@@ -77,7 +84,7 @@ export default function ClinicPhotosPage() {
       if (cancelled) return;
       if (data && data.length > 0) {
         // Filter to only wards that have at least one image
-        const withImages = data.filter(w => w.images && w.images.length > 0);
+        const withImages = data.filter((w: any) => w.images && w.images.length > 0);
         const galleryToUse = withImages.length > 0 ? withImages : commonGallery;
         setGalleryData(galleryToUse);
         setActiveSection(galleryToUse[0].id);
@@ -92,17 +99,17 @@ export default function ClinicPhotosPage() {
   }, []);
 
   // Create refs for each section to handle scrolling
-  const sectionRefs = useRef({});
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   // Ref for the active category thumbnail to scroll it into view
-  const categoryNavRef = useRef(null);
-  const categoryBtnRefs = useRef({});
+  const categoryNavRef = useRef<HTMLDivElement | null>(null);
+  const categoryBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (!viewerOpen) return;
       if (e.key === 'Escape') setViewerOpen(false);
       if (e.key === 'ArrowLeft') handlePrevImage();
@@ -125,7 +132,7 @@ export default function ClinicPhotosPage() {
     // Silent copy
   };
 
-  const handleImageClick = (imgSrc) => {
+  const handleImageClick = (imgSrc: string) => {
     const index = allImages.findIndex(img => img.url === imgSrc);
     if (index !== -1) {
       setCurrentImageIndex(index);
@@ -204,7 +211,7 @@ export default function ClinicPhotosPage() {
     );
   }
 
-  const scrollToSection = (sectionId) => {
+  const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
     if (element) {
       // const headerOffset = window.innerWidth < 640 ? 110 : 140;
@@ -261,7 +268,7 @@ export default function ClinicPhotosPage() {
           {galleryData.map((ward) => (
             <button
               key={ward.id}
-              ref={el => categoryBtnRefs.current[ward.id] = el}
+              ref={(el) => { categoryBtnRefs.current[ward.id] = el; }}
               onClick={() => scrollToSection(ward.id)}
               className="flex flex-col items-center gap-1.5 sm:gap-2 min-w-0 transition flex-shrink-0"
             >
@@ -292,7 +299,7 @@ export default function ClinicPhotosPage() {
           <div
             key={ward.id}
             id={ward.id}
-            ref={el => sectionRefs.current[ward.id] = el}
+            ref={(el) => { sectionRefs.current[ward.id] = el; }}
             className="scroll-mt-32 sm:scroll-mt-40"
           >
             {/* Mobile: stacked layout. Desktop: side-by-side */}

@@ -18,11 +18,20 @@ const REVIEW_CATEGORIES = [
   { key: 'facility_cleanliness_rating', label: 'Facility cleanliness' },
 ];
 
-const createEmptyCategoryRatings = () => Object.fromEntries(
+const createEmptyCategoryRatings = (): Record<string, number> => Object.fromEntries(
   REVIEW_CATEGORIES.map(({ key }) => [key, 0])
 );
 
-function StarRating({ rating, onRate, hoverRating, onHover, onLeave, size = 'lg' }) {
+interface StarRatingProps {
+  rating: number;
+  onRate: (star: number) => void;
+  hoverRating: number;
+  onHover: (star: number) => void;
+  onLeave: () => void;
+  size?: 'sm' | 'lg';
+}
+
+function StarRating({ rating, onRate, hoverRating, onHover, onLeave, size = 'lg' }: StarRatingProps) {
   const starSize = size === 'lg' ? 'w-10 h-10 md:w-12 md:h-12' : 'w-8 h-8';
 
   return (
@@ -57,7 +66,13 @@ function StarRating({ rating, onRate, hoverRating, onHover, onLeave, size = 'lg'
   );
 }
 
-function CategoryStarRating({ label, rating, onRate }) {
+interface CategoryStarRatingProps {
+  label: string;
+  rating: number;
+  onRate: (star: number) => void;
+}
+
+function CategoryStarRating({ label, rating, onRate }: CategoryStarRatingProps) {
   return (
     <div className="flex items-center gap-1" role="radiogroup" aria-label={`${label} rating`}>
       {[1, 2, 3, 4, 5].map((star) => (
@@ -77,13 +92,23 @@ function CategoryStarRating({ label, rating, onRate }) {
   );
 }
 
+interface ReviewClinic {
+  id: string | number;
+  image_src?: string;
+  practitioner_name?: string;
+  practice_type?: string;
+  rating?: number;
+  number_of_reviews?: number;
+  [key: string]: any;
+}
+
 export default function WriteReviewPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { user, profile, isAuthenticated, loading: authLoading } = useAuth();
 
-  const [clinic, setClinic] = useState(null);
-  const [existingReview, setExistingReview] = useState(null);
+  const [clinic, setClinic] = useState<ReviewClinic | null>(null);
+  const [existingReview, setExistingReview] = useState<Record<string, any> | null>(null);
   const [pageLoading, setPageLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -109,9 +134,13 @@ export default function WriteReviewPage() {
   // Load clinic + existing review
   const loadData = useCallback(async () => {
     if (!user) return;
+    if (!slug) {
+      setPageLoading(false);
+      return;
+    }
     setPageLoading(true);
 
-    const [clinicResult, reviewResult] = await Promise.all([
+    const [clinicResult] = await Promise.all([
       fetchClinicBySlug(slug),
       // We need the clinic ID for the review query, but we don't have it yet.
       // We'll fetch the review after we have the clinic data.
@@ -125,7 +154,7 @@ export default function WriteReviewPage() {
       if (reviewResult.data) {
         setExistingReview(reviewResult.data);
         setRating(reviewResult.data.rating);
-        setCategoryRatings(REVIEW_CATEGORIES.reduce((ratings, { key }) => {
+        setCategoryRatings(REVIEW_CATEGORIES.reduce<Record<string, number>>((ratings, { key }) => {
           ratings[key] = Number(reviewResult.data[key]) || 0;
           return ratings;
         }, {}));
@@ -146,7 +175,7 @@ export default function WriteReviewPage() {
     timestampTracker.getLoadTime();
   }, [timestampTracker]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFormError('');
 
@@ -173,11 +202,12 @@ export default function WriteReviewPage() {
       setFormError(`Please write at least ${MIN_CHARS} characters.`);
       return;
     }
+    if (!clinic || !user) return;
 
     setSubmitting(true);
 
     let result;
-    if (isEditing) {
+    if (isEditing && existingReview) {
       result = await updateReview({
         reviewId: existingReview.id,
         rating,

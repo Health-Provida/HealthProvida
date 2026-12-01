@@ -33,7 +33,7 @@ export default function LabProfile() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (updates) => updateLabOrganization(labId, updates),
+    mutationFn: (updates: Record<string, any>) => updateLabOrganization(labId, updates),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['lab-org'] });
       toast.success('Profile saved');
@@ -41,9 +41,9 @@ export default function LabProfile() {
     onError: (err) => toast.error('Save failed', { description: err.message }),
   });
 
-  const handleSave = (e) => {
+  const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = new FormData(e.target);
+    const form = new FormData(e.currentTarget);
     saveMutation.mutate({
       name: form.get('name'),
       registration_number: form.get('registration'),

@@ -96,7 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Initialize auth state
   useEffect(() => {
-    if (!supabase) {
+    const client = supabase;
+    if (!client) {
       setLoading(false);
       return;
     }
@@ -108,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const {
           data: { session: currentSession },
-        } = await supabase!.auth.getSession();
+        } = await client.auth.getSession();
         setSession(currentSession);
         setUser(currentSession?.user ?? null);
 
@@ -127,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    } = client.auth.onAuthStateChange(async (event, newSession) => {
       setSession(newSession);
       setUser(newSession?.user ?? null);
 

@@ -5,18 +5,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 
-function useCountUp(target, duration = 1200) {
-  const [count, setCount] = useState(0);
-  const frameRef = useRef(null);
+function useCountUp(target: number, duration: number = 1200): number {
+  const [count, setCount] = useState<number>(0);
+  const frameRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof target !== 'number' || target === 0) {
       setCount(target || 0);
-      return;
+      return undefined;
     }
 
     const start = performance.now();
-    const animate = (now) => {
+    const animate = (now: number) => {
       const elapsed = now - start;
       const progress = Math.min(elapsed / duration, 1);
       // Ease out cubic
@@ -30,11 +30,23 @@ function useCountUp(target, duration = 1200) {
 
     frameRef.current = requestAnimationFrame(animate);
     return () => {
-      if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
   }, [target, duration]);
 
   return count;
+}
+
+export type StatCardColor = 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'teal' | 'slate';
+
+export interface StatCardProps {
+  label: string;
+  value: number | string;
+  icon?: React.ComponentType<{ className?: string }>;
+  trend?: number;
+  trendLabel?: string;
+  color?: StatCardColor | (string & {});
+  onClick?: () => void;
 }
 
 export default function StatCard({
@@ -45,10 +57,10 @@ export default function StatCard({
   trendLabel,
   color = 'blue',
   onClick,
-}) {
+}: StatCardProps) {
   const displayValue = useCountUp(typeof value === 'number' ? value : 0);
 
-  const colorMap = {
+  const colorMap: Record<string, { bg: string; icon: string; border: string }> = {
     blue:   { bg: 'bg-blue-50',   icon: 'bg-blue-100 text-blue-600',   border: 'border-blue-100' },
     green:  { bg: 'bg-emerald-50', icon: 'bg-emerald-100 text-emerald-600', border: 'border-emerald-100' },
     amber:  { bg: 'bg-amber-50',  icon: 'bg-amber-100 text-amber-600', border: 'border-amber-100' },

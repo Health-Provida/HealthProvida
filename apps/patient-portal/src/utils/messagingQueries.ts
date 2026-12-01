@@ -25,7 +25,7 @@ export async function fetchConversations(clinicId) {
   // Attach latest message as a preview
   const conversations = (data || []).map((conv) => {
     const sorted = (conv.messages || []).sort(
-      (a, b) => new Date(b.created_at) - new Date(a.created_at)
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
     return {
       ...conv,
@@ -150,7 +150,7 @@ export async function fetchPatientConversations(patientId) {
 
   const conversations = (data || []).map((conv) => {
     const sorted = (conv.messages || []).sort(
-      (a, b) => new Date(b.created_at) - new Date(a.created_at)
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
     const unreadCount = (conv.messages || []).filter(
       (m) => m.sender_type === 'provider' && !m.is_read

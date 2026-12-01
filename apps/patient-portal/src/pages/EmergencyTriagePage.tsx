@@ -79,9 +79,10 @@ export default function EmergencyTriagePage() {
 
   // Lookup matched red flags
   const confirmedFlags = useMemo(() => {
-    return confirmedFlagIds
-      .map((id) => RED_FLAGS.find((rf) => rf.id === id))
-      .filter(Boolean);
+    return confirmedFlagIds.flatMap((id) => {
+      const flag = RED_FLAGS.find((redFlag) => redFlag.id === id);
+      return flag ? [flag] : [];
+    });
   }, [confirmedFlagIds]);
 
   // Filter clinics that have 24/7 A&E facilities

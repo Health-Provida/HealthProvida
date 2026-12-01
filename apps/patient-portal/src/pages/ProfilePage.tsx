@@ -503,16 +503,16 @@ export default function ProfilePage() {
   const { getFavoriteClinics, favoritesCount } = useFavorites();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const fileInputRef = useRef(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [activeTab, setActiveTab] = useState('about');
   const [showEditModal, setShowEditModal] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   // Appointments state
-  const [appointments, setAppointments] = useState([]);
+  const [appointments, setAppointments] = useState<any[]>([]);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
-  const [cancellingId, setCancellingId] = useState(null);
+  const [cancellingId, setCancellingId] = useState<any>(null);
 
   const favoriteClinics = getFavoriteClinics();
 
@@ -921,13 +921,14 @@ export default function ProfilePage() {
       const timer = setTimeout(() => setShowOnboarding(true), 600);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isProfileIncomplete]);
 
   const handleOnboardingSave = async (form) => {
     if (!supabase || !user?.id) return;
 
     // Update profile fields
-    const updates = {};
+    const updates: Record<string, string> = {};
     if (form.full_name?.trim()) updates.full_name = form.full_name.trim();
     if (form.phone?.trim()) updates.phone = form.phone.trim();
     if (form.date_of_birth) updates.date_of_birth = form.date_of_birth;

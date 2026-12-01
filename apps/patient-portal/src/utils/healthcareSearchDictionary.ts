@@ -368,7 +368,7 @@ export function getExpandedSearchTerms(query) {
   if (partialMatches.length > 0) {
     const terms = new Set([q]);
     partialMatches.forEach((spec) => {
-      spec.matchTerms.forEach((t) => terms.add(t));
+      (spec as { matchTerms: string[] }).matchTerms.forEach((t) => terms.add(t));
     });
     return Array.from(terms);
   }

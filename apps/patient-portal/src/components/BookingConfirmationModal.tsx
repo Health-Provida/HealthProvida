@@ -65,6 +65,7 @@ export default function BookingConfirmationModal({
       const timer = setTimeout(() => onClose(), 4000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isSuccess, onClose]);
 
   // Format the date for display

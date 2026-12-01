@@ -24,15 +24,15 @@ const ROLE_COLORS = {
 const emptyForm = { fullName: '', role: 'Doctor', email: '', phone: '' };
 
 export default function StaffManagementPage() {
-  const [clinicId, setClinicId] = useState(null);
-  const [staff, setStaff] = useState([]);
+  const [clinicId, setClinicId] = useState<any>(null);
+  const [staff, setStaff] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState<any>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(null);
-  const [message, setMessage] = useState(null);
+  const [deleting, setDeleting] = useState<any>(null);
+  const [message, setMessage] = useState<any>(null);
 
   const { user } = useAuth();
 

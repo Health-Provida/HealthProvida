@@ -23,7 +23,7 @@ export default function LabSamples() {
   });
 
   const mutation = useMutation({
-    mutationFn: ({ sampleId, status }) => updateSampleStatus(sampleId, status),
+    mutationFn: ({ sampleId, status }: { sampleId: any; status: string; label: string }) => updateSampleStatus(sampleId, status),
     onSuccess: (data, { label, sampleId }) => {
       queryClient.invalidateQueries({ queryKey: ['lab-samples'] });
       queryClient.invalidateQueries({ queryKey: ['lab-dashboard-stats'] });

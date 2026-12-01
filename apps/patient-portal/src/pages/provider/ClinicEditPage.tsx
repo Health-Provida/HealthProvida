@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ClinicEditPage.jsx
  * Edit clinic details, specialties, equipment, facilities, HMOs, and tags.
  */
@@ -50,7 +50,7 @@ const EQUIPMENT_OPTIONS = [
 function DropdownChipPicker({ label, options, selected, onAdd, onRemove, color }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement | null>(null);
 
   const colorMap = {
     green: { chip: 'bg-green-50 text-green-700 border-green-200', hover: 'hover:bg-green-50' },
@@ -207,17 +207,17 @@ function TagSection({ title, items, setItems, newValue, setNewValue, addItem, re
 }
 
 export default function ClinicEditPage() {
-  const [clinic, setClinic] = useState(null);
+  const [clinic, setClinic] = useState<any>(null);
   const [form, setForm] = useState({ practitionerName: '', practiceType: '', address: '', phone: '', email: '' });
-  const [tags, setTags] = useState([]);
-  const [specialties, setSpecialties] = useState([]);
-  const [equipment, setEquipment] = useState([]);
-  const [selectedHmoIds, setSelectedHmoIds] = useState([]);
-  const [availableHmos, setAvailableHmos] = useState([]);
+  const [tags, setTags] = useState<any[]>([]);
+  const [specialties, setSpecialties] = useState<any[]>([]);
+  const [equipment, setEquipment] = useState<any[]>([]);
+  const [selectedHmoIds, setSelectedHmoIds] = useState<any[]>([]);
+  const [availableHmos, setAvailableHmos] = useState<any[]>([]);
   const [newTag, setNewTag] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState(null);
+  const [message, setMessage] = useState<any>(null);
   const { user } = useAuth();
 
   useEffect(() => { if (user?.id) loadData(); }, [user?.id]);

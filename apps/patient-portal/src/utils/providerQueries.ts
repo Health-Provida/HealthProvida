@@ -7,6 +7,20 @@
  */
 import { supabase } from './supabase';
 
+interface AppointmentQueryFilters {
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+interface ReviewQueryFilters {
+  rating?: number | string;
+  page?: number;
+  pageSize?: number;
+}
+
 // ─── Clinic ────────────────────────────────────────────────────
 
 /**
@@ -132,7 +146,7 @@ export async function updateClinicHMOs(clinicId, hmoIds) {
 /**
  * Fetch appointments for a clinic with optional filters.
  */
-export async function fetchProviderAppointments(clinicId, { status, dateFrom, dateTo, page = 1, pageSize = 20 } = {}) {
+export async function fetchProviderAppointments(clinicId, { status, dateFrom, dateTo, page = 1, pageSize = 20 }: AppointmentQueryFilters = {}) {
   if (!supabase || !clinicId) return { data: [], count: 0, error: { message: 'Not configured' } };
 
   let query = supabase
@@ -181,7 +195,7 @@ export async function updateAppointmentStatus(appointmentId, status) {
 /**
  * Fetch reviews for a clinic.
  */
-export async function fetchProviderReviews(clinicId, { rating, page = 1, pageSize = 20 } = {}) {
+export async function fetchProviderReviews(clinicId, { rating, page = 1, pageSize = 20 }: ReviewQueryFilters = {}) {
   if (!supabase || !clinicId) return { data: [], count: 0, error: { message: 'Not configured' } };
 
   let query = supabase
@@ -232,7 +246,7 @@ export async function updateOperatingHours(clinicId, hours) {
 export async function generateAppointmentSlots(clinicId, { startDate, endDate, durationMinutes = 30, operatingHours }) {
   if (!supabase) return { error: { message: 'Not configured' } };
 
-  const slots = [];
+  const slots: any[] = [];
   const start = new Date(startDate);
   const end = new Date(endDate);
 

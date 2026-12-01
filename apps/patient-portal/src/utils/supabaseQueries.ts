@@ -113,7 +113,8 @@ function shapeClinic(row) {
 
     // Keep timeSlots as an empty array — will be populated per-clinic
     // when fetchClinicById or fetchAppointmentSlots is called.
-    timeSlots: [],
+    timeSlots: [] as any[],
+    operatingHours: [],
   };
 }
 
@@ -414,7 +415,7 @@ export async function fetchAppointmentSlots(clinicId) {
   if (error) return { data: null, error };
 
   // Group by date with enriched slot objects
-  const grouped = {};
+  const grouped: Record<string, any[]> = {};
   for (const slot of (data ?? [])) {
     const dateKey = slot.slot_date;
     if (!grouped[dateKey]) grouped[dateKey] = [];
@@ -741,7 +742,7 @@ function getDayLabel(dateStr, todayStr) {
 
   const today = new Date(todayStr + 'T00:00:00');
   const target = new Date(dateStr + 'T00:00:00');
-  const diffMs = target - today;
+  const diffMs = target.getTime() - today.getTime();
   const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffDays === 1) return 'Tomorrow';

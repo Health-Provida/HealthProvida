@@ -120,7 +120,7 @@ const AboutPage = () => {
                 transition={{ duration: 0.7 }}
                 className="relative h-80"
               >
-                <img class="absolute w-full h-full object-cover rounded-xl shadow-2xl" alt="Doctor consulting with a patient in a modern clinic" src={about} />
+                <img className="absolute w-full h-full object-cover rounded-xl shadow-2xl" alt="Doctor consulting with a patient in a modern clinic" src={about} />
               </motion.div>
             </div>
           </div>

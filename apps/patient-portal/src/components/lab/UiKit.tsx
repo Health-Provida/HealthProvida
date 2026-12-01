@@ -6,7 +6,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-export function PageHeader({ title, subtitle, actions }) {
+export interface PageHeaderProps {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  actions?: React.ReactNode;
+}
+
+export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
@@ -18,7 +24,15 @@ export function PageHeader({ title, subtitle, actions }) {
   );
 }
 
-export function Surface({ children, className = '', title, description, action }) {
+export interface SurfaceProps {
+  children?: React.ReactNode;
+  className?: string;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+}
+
+export function Surface({ children, className = '', title, description, action }: SurfaceProps) {
   return (
     <section className={'rounded-xl border border-gray-200 bg-white shadow-sm ' + className}>
       {(title || action) && (
@@ -37,7 +51,14 @@ export function Surface({ children, className = '', title, description, action }
   );
 }
 
-export function EmptyState({ icon: Icon, title, description, action }) {
+export interface EmptyStateProps {
+  icon: React.ComponentType<{ className?: string }>;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+}
+
+export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
       <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-teal-500 opacity-90">
@@ -50,7 +71,16 @@ export function EmptyState({ icon: Icon, title, description, action }) {
   );
 }
 
-export function KpiCard({ label, value, hint, icon: Icon, to, tone = 'blue' }) {
+export interface KpiCardProps {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
+  to: string;
+  tone?: 'blue' | 'green';
+}
+
+export function KpiCard({ label, value, hint, icon: Icon, to, tone = 'blue' }: KpiCardProps) {
   const bgClass = tone === 'green' ? 'bg-green-50 text-green-700' : 'bg-blue-50 text-blue-600';
 
   return (
@@ -70,7 +100,12 @@ export function KpiCard({ label, value, hint, icon: Icon, to, tone = 'blue' }) {
   );
 }
 
-export function Timeline({ steps, currentIndex }) {
+export interface TimelineProps {
+  steps: string[];
+  currentIndex: number;
+}
+
+export function Timeline({ steps, currentIndex }: TimelineProps) {
   return (
     <ol className="space-y-0">
       {steps.map((step, i) => {

@@ -15,7 +15,7 @@ function Particle({ style }) {
 /* ── Main 404 Page ────────────────────────────────────────────────────────── */
 export default function NotFoundPage() {
   const navigate = useNavigate();
-  const countRef = useRef(null);
+  const countRef = useRef<HTMLSpanElement | null>(null);
 
   /* Countdown redirect after 15 s */
   useEffect(() => {
@@ -23,11 +23,11 @@ export default function NotFoundPage() {
     const el = countRef.current;
     if (!el) return;
 
-    el.textContent = seconds;
+    el.textContent = String(seconds);
 
     const interval = setInterval(() => {
       seconds -= 1;
-      if (el) el.textContent = seconds;
+      if (el) el.textContent = String(seconds);
       if (seconds <= 0) {
         clearInterval(interval);
         navigate('/');

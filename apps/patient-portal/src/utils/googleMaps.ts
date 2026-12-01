@@ -13,22 +13,29 @@
  * ──────────────────────────────────────────────────────────────
  */
 
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+declare global {
+  interface Window {
+    google?: any;
+    __healthProvidaGoogleMapsInit?: () => void;
+  }
+}
 
-let _loadPromise = null;
+const API_KEY: string = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+
+let _loadPromise: Promise<any> | null = null;
 
 /**
  * Returns true if the API key env var is configured (non-empty).
  */
-export function isGoogleMapsConfigured() {
+export function isGoogleMapsConfigured(): boolean {
   return API_KEY.length > 0;
 }
 
 /**
  * Returns true if `google.maps` is already loaded on the page.
  */
-export function isGoogleMapsAvailable() {
-  return typeof window !== 'undefined' && window.google?.maps;
+export function isGoogleMapsAvailable(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.google?.maps);
 }
 
 /**
@@ -41,7 +48,7 @@ export function isGoogleMapsAvailable() {
  *
  * Libraries loaded: places, geocoding, marker
  */
-export function loadGoogleMaps() {
+export function loadGoogleMaps(): Promise<any> {
   // Already on the page
   if (isGoogleMapsAvailable()) {
     return Promise.resolve(window.google);
@@ -60,7 +67,7 @@ export function loadGoogleMaps() {
   // Return cached promise if loading is already in flight
   if (_loadPromise) return _loadPromise;
 
-  _loadPromise = new Promise((resolve, reject) => {
+  _loadPromise = new Promise<any>((resolve, reject) => {
     const script = document.createElement('script');
     script.src =
       `https://maps.googleapis.com/maps/api/js` +

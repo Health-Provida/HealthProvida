@@ -19,9 +19,9 @@ export default function ApplicationDetailPage() {
   const navigate = useNavigate();
   const { hasAdminWrite } = useAuth();
 
-  const [app, setApp] = useState(null);
+  const [app, setApp] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<any>(null);
   const [approveDialog, setApproveDialog] = useState(false);
   const [rejectDialog, setRejectDialog] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);

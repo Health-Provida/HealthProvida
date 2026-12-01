@@ -25,7 +25,12 @@ const nav = [
   { to: '/lab/settings', label: 'Settings', icon: Settings },
 ];
 
-function NavItems({ onNavigate, unreadCount }) {
+interface NavItemsProps {
+  onNavigate?: () => void;
+  unreadCount?: number;
+}
+
+function NavItems({ onNavigate, unreadCount = 0 }: NavItemsProps) {
   const { pathname } = useLocation();
 
   return (
@@ -65,9 +70,13 @@ function NavItems({ onNavigate, unreadCount }) {
   );
 }
 
-function SidebarFooter({ labName }) {
+interface SidebarFooterProps {
+  labName?: string;
+}
+
+function SidebarFooter({ labName }: SidebarFooterProps) {
   const initials = labName
-    ? labName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+    ? labName.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
     : 'LP';
 
   return (
@@ -94,18 +103,28 @@ function SidebarFooter({ labName }) {
   );
 }
 
-export default function LabAppShell({ children }) {
+interface LabSummary {
+  name?: string;
+  is_verified?: boolean;
+}
+
+export interface LabAppShellProps {
+  children?: React.ReactNode;
+}
+
+export default function LabAppShell({ children }: LabAppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { signOut, profile } = useAuth();
   const { currentLab } = useLabAuth();
 
-  const labName = currentLab?.name || 'Laboratory Portal';
-  const isVerified = currentLab?.is_verified || false;
+  const lab = currentLab as LabSummary | null;
+  const labName = lab?.name || 'Laboratory Portal';
+  const isVerified = lab?.is_verified || false;
   const unreadCount = 0; // Will be replaced with real query
 
   const initials = labName
-    .split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    .split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
 
   return (
     <div className="min-h-screen bg-gray-50">

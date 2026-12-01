@@ -22,12 +22,18 @@ const QUICK_CATEGORIES = [
   { label: 'Neurology', icon: Brain, query: 'Neurology' },
 ];
 
+interface SuggestionItem {
+  type: 'clinic' | 'type' | 'specialty';
+  label: string;
+  sublabel?: string;
+}
+
 // ── Typeahead suggestions helper ─────────────────────────────
 // Builds suggestions from the loaded clinic data
-function buildSuggestions(clinics) {
-  const suggestions = new Map();
+function buildSuggestions(clinics: any[]): SuggestionItem[] {
+  const suggestions = new Map<string, SuggestionItem>();
 
-  clinics.forEach((c) => {
+  clinics.forEach((c: any) => {
     // Practitioner names
     if (c.practitioner_name) {
       suggestions.set(c.practitioner_name, { type: 'clinic', label: c.practitioner_name, sublabel: c.practice_type });
@@ -37,7 +43,7 @@ function buildSuggestions(clinics) {
       suggestions.set(c.practice_type, { type: 'type', label: c.practice_type });
     }
     // Specialties
-    (c.specialties || []).forEach((s) => {
+    (c.specialties || []).forEach((s: string) => {
       if (!suggestions.has(s)) {
         suggestions.set(s, { type: 'specialty', label: s });
       }
@@ -58,10 +64,10 @@ const Hero = () => {
 
   const navigate = useNavigate();
   const { clinics } = useClinics();
-  const searchInputRef = useRef(null);
-  const locationInputRef = useRef(null);
-  const suggestionsRef = useRef(null);
-  const containerRef = useRef(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const locationInputRef = useRef<HTMLInputElement | null>(null);
+  const suggestionsRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Fetch stats on mount
   useEffect(() => {
@@ -84,7 +90,7 @@ const Hero = () => {
 
     // 2. Synonym-based suggestions from the healthcare dictionary
     //    (e.g. typing "heart doctor" → suggest "Cardiology")
-    const dictionarySuggestions = [];
+    const dictionarySuggestions: SuggestionItem[] = [];
     const exact = findSpecialtyByAlias(q);
     if (exact) {
       // Exact alias match — suggest the canonical specialty
@@ -100,7 +106,7 @@ const Hero = () => {
       }
     } else {
       // Partial match — suggest matching specialties
-      const partials = findSpecialtiesByPartialMatch(q);
+      const partials = findSpecialtiesByPartialMatch(q) as any[];
       for (const spec of partials.slice(0, 2)) {
         const alreadyListed = clinicMatches.some(
           (s) => s.label.toLowerCase() === spec.canonical.toLowerCase()
@@ -120,8 +126,8 @@ const Hero = () => {
 
   // Close suggestions when clicking outside
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setShowSuggestions(false);
       }
     };
@@ -142,7 +148,7 @@ const Hero = () => {
     navigate(`/search${queryString ? `?${queryString}` : ''}`);
   }, [searchQuery, locationQuery, navigate]);
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (showSuggestions && filteredSuggestions.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -185,7 +191,7 @@ const Hero = () => {
     }
   };
 
-  const handleLocationKeyDown = (e) => {
+  const handleLocationKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       handleSearch();
     }
@@ -213,7 +219,7 @@ const Hero = () => {
           const data = await response.json();
 
           if (data.address) {
-            const parts = [];
+            const parts: string[] = [];
             if (data.address.suburb || data.address.neighbourhood) {
               parts.push(data.address.suburb || data.address.neighbourhood);
             }
@@ -250,7 +256,7 @@ const Hero = () => {
   };
 
   // ── Quick category click ───────────────────────────────────
-  const handleCategoryClick = (category) => {
+  const handleCategoryClick = (category: typeof QUICK_CATEGORIES[number]) => {
     const params = new URLSearchParams();
     params.set('q', category.query);
     if (locationQuery.trim()) params.set('location', locationQuery.trim());
@@ -258,7 +264,7 @@ const Hero = () => {
   };
 
   // ── Suggestion click ───────────────────────────────────────
-  const handleSuggestionClick = (suggestion) => {
+  const handleSuggestionClick = (suggestion: SuggestionItem) => {
     setSearchQuery(suggestion.label);
     setShowSuggestions(false);
     setActiveSuggestionIndex(-1);
@@ -269,7 +275,7 @@ const Hero = () => {
   };
 
   // ── Suggestion type badge ──────────────────────────────────
-  const getSuggestionBadge = (type) => {
+  const getSuggestionBadge = (type: SuggestionItem['type']) => {
     switch (type) {
       case 'clinic':
         return { text: 'Clinic', color: 'bg-blue-400/20 text-blue-200' };
@@ -530,17 +536,17 @@ const Hero = () => {
 
 // ── Animated Counter ─────────────────────────────────────────
 // Counts up from 0 to target on mount for visual delight
-function AnimatedCounter({ target, duration = 1.5 }) {
+function AnimatedCounter({ target, duration = 1.5 }: { target: number; duration?: number }) {
   const [count, setCount] = useState(0);
-  const ref = useRef(null);
+  const ref = useRef<number | null>(null);
   const hasAnimated = useRef(false);
 
   useEffect(() => {
-    if (hasAnimated.current || target <= 0) return;
+    if (hasAnimated.current || target <= 0) return undefined;
     hasAnimated.current = true;
 
     const start = performance.now();
-    const step = (now) => {
+    const step = (now: number) => {
       const elapsed = now - start;
       const progress = Math.min(elapsed / (duration * 1000), 1);
       // Ease-out curve

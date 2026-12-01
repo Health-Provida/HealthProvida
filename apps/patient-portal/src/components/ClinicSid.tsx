@@ -3,7 +3,7 @@ import { Star, MapPin, Phone, Clock, Heart, X, Calendar, Shield, Stethoscope } f
 import { useClinics } from '@/context/ClinicsContext';
 
 function ClinicDialog({ clinic, isOpen, onClose }) {
-  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [selectedSlot, setSelectedSlot] = useState<any>(null);
 
   if (!isOpen) return null;
 
@@ -280,7 +280,7 @@ function ClinicCard({ clinic, onClick }) {
 
 export default function ClinicCardsApp() {
   const { clinics, loading } = useClinics();
-  const [selectedClinic, setSelectedClinic] = useState(null);
+  const [selectedClinic, setSelectedClinic] = useState<any>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const openDialog = (clinic) => {

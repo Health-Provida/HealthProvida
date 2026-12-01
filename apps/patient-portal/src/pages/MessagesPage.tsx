@@ -28,7 +28,7 @@ import {
 function formatMessageTime(dateStr) {
   const d = new Date(dateStr);
   const now = new Date();
-  const diffMs = now - d;
+  const diffMs = now.getTime() - d.getTime();
   const diffMins = Math.floor(diffMs / 60000);
   const diffHrs = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
@@ -359,7 +359,7 @@ export default function MessagesPage() {
           String(c.id) === String(activeConvId)
             ? { ...c, lastMessage: { content, sender_type: 'patient', created_at: tempMsg.created_at }, updated_at: tempMsg.created_at }
             : c
-        ).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
+        ).sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
       );
     }
 
@@ -396,7 +396,7 @@ export default function MessagesPage() {
     const showTime =
       !nextMsg ||
       nextMsg.sender_type !== msg.sender_type ||
-      new Date(nextMsg.created_at) - new Date(msg.created_at) > 300000;
+      new Date(nextMsg.created_at).getTime() - new Date(msg.created_at).getTime() > 300000;
     groups.push({ type: 'message', message: msg, showTime, key: msg.id });
     return groups;
   }, []);
@@ -432,7 +432,7 @@ export default function MessagesPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.1 }}
             className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
-            style={{ height: 'calc(100vh - 220px)', minHeight: '500px' }}
+            style={{ height: 'calc(100vh - 220px)', minHeight: '500px' } as React.CSSProperties}
           >
             <div className="flex h-full">
 

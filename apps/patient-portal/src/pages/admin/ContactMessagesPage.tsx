@@ -12,12 +12,12 @@ import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { fetchContactMessages, toggleMessageRead, deleteMessage } from '@/utils/adminQueries';
 
 export default function ContactMessagesPage() {
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState('');
   const [readFilter, setReadFilter] = useState('');
-  const [selectedMessage, setSelectedMessage] = useState(null);
+  const [selectedMessage, setSelectedMessage] = useState<any>(null);
   const [deleteDialog, setDeleteDialog] = useState({ open: false, id: null });
   const [actionLoading, setActionLoading] = useState(false);
 

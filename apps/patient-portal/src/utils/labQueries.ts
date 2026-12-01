@@ -137,7 +137,7 @@ export async function toggleLabTest(testId, isActive) {
 
 // ─── Orders ─────────────────────────────────────────────────
 
-export async function fetchLabOrders(labId, { status, query } = {}) {
+export async function fetchLabOrders(labId, { status, query }: { status?: string; query?: string } = {}) {
   let q = supabase
     .from('lab_orders')
     .select(`
@@ -400,7 +400,7 @@ export async function fetchLabActivity(labId, limit = 20) {
   );
 }
 
-export async function logLabActivity(labId, action, entityType, entityId = null, metadata = {}) {
+export async function logLabActivity(labId, action, entityType, entityId: number | null = null, metadata = {}) {
   return supabase.rpc('log_lab_activity', {
     p_lab_id: labId,
     p_action: action,

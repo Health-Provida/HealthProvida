@@ -4,7 +4,7 @@
  */
 import React from 'react';
 
-const STATUS_STYLES = {
+const STATUS_STYLES: Record<string, string> = {
   // Application statuses
   pending:   'bg-amber-50 text-amber-700 border-amber-200 ring-amber-500/20',
   approved:  'bg-emerald-50 text-emerald-700 border-emerald-200 ring-emerald-500/20',
@@ -29,7 +29,7 @@ const STATUS_STYLES = {
   patient:     'bg-gray-50 text-gray-600 border-gray-200 ring-gray-500/20',
 };
 
-const DOT_COLORS = {
+const DOT_COLORS: Record<string, string> = {
   pending: 'bg-amber-500',
   approved: 'bg-emerald-500',
   rejected: 'bg-red-500',
@@ -41,13 +41,19 @@ const DOT_COLORS = {
   unread: 'bg-blue-500',
 };
 
-function formatLabel(status) {
-  return status
+function formatLabel(status: string): string {
+  return (status || '')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-export default function StatusBadge({ status, showDot = false, className = '' }) {
+export interface StatusBadgeProps {
+  status: string;
+  showDot?: boolean;
+  className?: string;
+}
+
+export default function StatusBadge({ status, showDot = false, className = '' }: StatusBadgeProps) {
   const styles = STATUS_STYLES[status] || STATUS_STYLES.inactive;
   const dotColor = DOT_COLORS[status] || 'bg-gray-400';
 

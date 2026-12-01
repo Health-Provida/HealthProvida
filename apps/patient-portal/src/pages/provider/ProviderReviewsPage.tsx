@@ -11,8 +11,8 @@ const RATING_FILTERS = [0, 5, 4, 3, 2, 1]; // 0 = all
 const PAGE_SIZE = 10;
 
 export default function ProviderReviewsPage() {
-  const [clinicId, setClinicId] = useState(null);
-  const [reviews, setReviews] = useState([]);
+  const [clinicId, setClinicId] = useState<any>(null);
+  const [reviews, setReviews] = useState<any[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
   const [ratingFilter, setRatingFilter] = useState(0);

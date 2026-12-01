@@ -17,7 +17,7 @@ const Header = () => {
   const isSearchPage = location.pathname === '/search';
   const { isAuthenticated, profile, isAdmin, isProvider, adminRole, signOut } = useAuth();
   const { favoritesCount } = useFavorites();
-  const menuRef = useRef(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const handleSearchClick = () => {
     navigate('/search');
@@ -26,7 +26,7 @@ const Header = () => {
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+      if (menuRef.current && e.target instanceof Node && !menuRef.current.contains(e.target)) {
         setIsMenuOpen(false);
       }
     };

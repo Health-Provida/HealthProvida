@@ -45,7 +45,7 @@ export default function LabSettings() {
             </div>
             <div>
               <label className="text-[13px] font-medium text-gray-700">Role</label>
-              <input className="mt-1.5 h-9 w-full rounded-md border border-gray-200 bg-gray-50 px-3 text-sm" defaultValue={labRoleLabel[labRole] || labRole || ''} readOnly />
+              <input className="mt-1.5 h-9 w-full rounded-md border border-gray-200 bg-gray-50 px-3 text-sm" defaultValue={labRole ? (labRoleLabel[labRole] || labRole) : ''} readOnly />
             </div>
             <button
               className="w-fit rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"

@@ -6,22 +6,30 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 
-/**
- * @param {Object} props
- * @param {Array<{key: string, label: string, sortable?: boolean, render?: Function, className?: string}>} props.columns
- * @param {Array<Object>} props.data
- * @param {boolean} [props.loading]
- * @param {string} [props.emptyMessage]
- * @param {string} [props.emptyIcon]
- * @param {number} [props.pageSize]
- * @param {boolean} [props.selectable]
- * @param {Set} [props.selectedIds]
- * @param {Function} [props.onSelectionChange]
- * @param {string} [props.rowKey] - key to use as unique row identifier (default: 'id')
- * @param {Function} [props.onRowClick]
- * @param {string} [props.className]
- */
-export default function DataTable({
+export interface DataTableColumn<T = any> {
+  key: string;
+  label: string;
+  sortable?: boolean;
+  render?: (value: any, row: T) => React.ReactNode;
+  className?: string;
+}
+
+export interface DataTableProps<T = any> {
+  columns: DataTableColumn<T>[];
+  data?: T[];
+  loading?: boolean;
+  emptyMessage?: string;
+  emptyIcon?: React.ReactNode;
+  pageSize?: number;
+  selectable?: boolean;
+  selectedIds?: Set<any>;
+  onSelectionChange?: (ids: Set<any>) => void;
+  rowKey?: string;
+  onRowClick?: (row: T) => void;
+  className?: string;
+}
+
+export default function DataTable<T extends Record<string, any> = any>({
   columns,
   data = [],
   loading = false,
@@ -33,10 +41,10 @@ export default function DataTable({
   rowKey = 'id',
   onRowClick,
   className = '',
-}) {
-  const [sortKey, setSortKey] = useState(null);
-  const [sortDir, setSortDir] = useState('asc');
-  const [page, setPage] = useState(0);
+}: DataTableProps<T>) {
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [page, setPage] = useState<number>(0);
 
   // Sort data
   const sortedData = useMemo(() => {
@@ -48,9 +56,10 @@ export default function DataTable({
       if (aVal == null) return 1;
       if (bVal == null) return -1;
       if (typeof aVal === 'string') {
-        return sortDir === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+        const bStr = String(bVal);
+        return sortDir === 'asc' ? aVal.localeCompare(bStr) : bStr.localeCompare(aVal);
       }
-      return sortDir === 'asc' ? aVal - bVal : bVal - aVal;
+      return sortDir === 'asc' ? Number(aVal) - Number(bVal) : Number(bVal) - Number(aVal);
     });
   }, [data, sortKey, sortDir]);
 
@@ -63,7 +72,7 @@ export default function DataTable({
     setPage(0);
   }, [data.length]);
 
-  const handleSort = (key) => {
+  const handleSort = (key: string) => {
     if (sortKey === key) {
       setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
     } else {
@@ -87,7 +96,7 @@ export default function DataTable({
     }
   };
 
-  const toggleRow = (id) => {
+  const toggleRow = (id: any) => {
     if (!onSelectionChange) return;
     const newSet = new Set(selectedIds);
     if (newSet.has(id)) {

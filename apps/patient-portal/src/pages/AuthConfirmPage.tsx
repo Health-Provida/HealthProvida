@@ -62,7 +62,7 @@ export default function AuthConfirmPage() {
         // verifyOtp establishes the session, but onAuthStateChange fires
         // asynchronously. We wait for it to propagate before navigating.
         if (type === 'signup' || type === 'email' || type === 'magiclink') {
-          await new Promise((resolve) => {
+          await new Promise<void>((resolve) => {
             const { data: { subscription } } = supabase.auth.onAuthStateChange(
               (event, session) => {
                 if ((event === 'SIGNED_IN') && session) {

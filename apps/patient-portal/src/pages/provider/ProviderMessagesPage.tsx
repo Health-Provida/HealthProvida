@@ -15,17 +15,17 @@ import {
 } from '@/utils/messagingQueries';
 
 export default function ProviderMessagesPage() {
-  const [clinicId, setClinicId] = useState(null);
-  const [conversations, setConversations] = useState([]);
-  const [activeConv, setActiveConv] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const [clinicId, setClinicId] = useState<any>(null);
+  const [conversations, setConversations] = useState<any[]>([]);
+  const [activeConv, setActiveConv] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const messagesEndRef = useRef(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const { user } = useAuth();
 
   useEffect(() => { if (user?.id) init(); }, [user?.id]);
@@ -244,7 +244,7 @@ export default function ProviderMessagesPage() {
                     rows={1}
                     className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-teal-400 focus:ring-2 focus:ring-teal-100 outline-none text-sm resize-none transition"
                     style={{ minHeight: '42px', maxHeight: '120px' }}
-                    onInput={(e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
+                    onInput={(e) => { e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px'; }}
                   />
                   <button
                     onClick={handleSend}

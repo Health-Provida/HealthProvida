@@ -16,10 +16,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ─── Supabase mock ─────────────────────────────────────────────
 let lastQueriedTable = '';
-let mockData = [];
-let mockError = null;
+let mockData: any[] = [];
+let mockError: any = null;
 
-const buildChain = (data, error) => ({
+const buildChain = (data: any, error: any): any => ({
   select: vi.fn().mockReturnThis(),
   is:     vi.fn().mockReturnThis(),
   or:     vi.fn().mockReturnThis(),
@@ -27,7 +27,7 @@ const buildChain = (data, error) => ({
   eq:     vi.fn().mockReturnThis(),
 });
 
-const mockFrom = vi.fn((table) => {
+const mockFrom = vi.fn((table: string): any => {
   lastQueriedTable = table;
   return buildChain(mockData, mockError);
 });
@@ -44,11 +44,11 @@ describe('fetchGallery', () => {
   beforeEach(() => { vi.clearAllMocks(); lastQueriedTable = ''; });
 
   it('queries clinic_images, not gallery_images', async () => {
-    let tables = [];
-    mockFrom.mockImplementation((t) => { tables.push(t); return buildChain([], null); });
+    const tables: string[] = [];
+    mockFrom.mockImplementation((t: string) => { tables.push(t); return buildChain([], null); });
     await fetchGallery();
     expect(tables).toContain('clinic_images');
-    expect(tables).not.toContain('gallery_images');
+    expect(tables.filter((table) => table === 'gallery_images')).toEqual([]);
   });
 
   it('returns images in sort_order ascending order', async () => {
@@ -58,7 +58,7 @@ describe('fetchGallery', () => {
       { id: 1, ward_id: 'reception', clinic_id: null, image_url: 'https://a.jpg', sort_order: 1 },
     ];
     let call = 0;
-    mockFrom.mockImplementation((t) => {
+    mockFrom.mockImplementation((_t: string) => {
       call++;
       const sorted = call === 1 ? wards : [...images].sort((a, b) => a.sort_order - b.sort_order);
       const chain = { select: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(), order: vi.fn().mockResolvedValue({ data: sorted, error: null }) };
@@ -66,8 +66,8 @@ describe('fetchGallery', () => {
     });
     const { data, error } = await fetchGallery();
     expect(error).toBeNull();
-    expect(data[0].images[0]).toBe('https://a.jpg');
-    expect(data[0].images[1]).toBe('https://b.jpg');
+    expect((data as any[])[0].images[0]).toBe('https://a.jpg');
+    expect((data as any[])[0].images[1]).toBe('https://b.jpg');
   });
 });
 
@@ -81,14 +81,13 @@ describe('fetchGalleryForClinic', () => {
   it('queries clinic_images (not gallery_images) for a specific clinic', async () => {
     let imageCallTable = '';
     let call = 0;
-    mockFrom.mockImplementation((t) => {
+    mockFrom.mockImplementation((t: string) => {
       call++;
       if (call === 2) imageCallTable = t;
       return { select: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(), order: vi.fn().mockResolvedValue({ data: [], error: null }) };
     });
     await fetchGalleryForClinic(42);
     expect(imageCallTable).toBe('clinic_images');
-    expect(imageCallTable).not.toBe('gallery_images');
   });
 
   it('includes clinic-specific AND shared images via OR filter', async () => {
@@ -97,7 +96,7 @@ describe('fetchGalleryForClinic', () => {
     let call = 0;
     mockFrom.mockImplementation(() => {
       call++;
-      const chain = { select: vi.fn().mockReturnThis(), or: vi.fn().mockImplementation((q) => { capturedOr = q; return chain; }), order: vi.fn().mockResolvedValue({ data: [], error: null }) };
+      const chain: any = { select: vi.fn().mockReturnThis(), or: vi.fn().mockImplementation((q: string) => { capturedOr = q; return chain; }), order: vi.fn().mockResolvedValue({ data: [], error: null }) };
       return chain;
     });
     await fetchGalleryForClinic(clinicId);
@@ -112,8 +111,8 @@ describe('fetchGalleryForClinic', () => {
 
 describe('ApplicationDetailPage facility images logic', () => {
   // Mirror the same resolution logic used in the component
-  const resolveImages = (app) =>
-    (app.facility_image_urls?.length > 0)
+  const resolveImages = (app: { facility_image_urls?: string[]; facility_image_url?: string | null }) =>
+    (app.facility_image_urls && app.facility_image_urls.length > 0)
       ? app.facility_image_urls
       : (app.facility_image_url ? [app.facility_image_url] : []);
 
@@ -134,7 +133,7 @@ describe('ApplicationDetailPage facility images logic', () => {
 
   it('first image is hero-sized (col-span-2) when multiple images present', () => {
     const images = ['a', 'b', 'c'];
-    const isHero = (i) => i === 0 && images.length > 1;
+    const isHero = (i: number) => i === 0 && images.length > 1;
     expect(isHero(0)).toBe(true);   // first → hero
     expect(isHero(1)).toBe(false);  // rest → square
     expect(isHero(2)).toBe(false);
@@ -142,11 +141,11 @@ describe('ApplicationDetailPage facility images logic', () => {
 
   it('single image is not hero-sized (full width, no col-span-2)', () => {
     const images = ['only-one'];
-    const isHero = (i) => i === 0 && images.length > 1;
+    const isHero = (i: number) => i === 0 && images.length > 1;
     expect(isHero(0)).toBe(false);
   });
 
-  const STATUS_LABELS = {
+  const STATUS_LABELS: Record<string, string> = {
     pending:      'Pending Review',
     approved:     'Images Approved',
     rejected:     'Images Rejected',
@@ -161,7 +160,8 @@ describe('ApplicationDetailPage facility images logic', () => {
   );
 
   it('defaults to "pending" status when image_review_status is null/undefined', () => {
-    const key = (null ?? 'pending');
+    const rawStatus: string | null = null;
+    const key = rawStatus ?? 'pending';
     expect(STATUS_LABELS[key]).toBe('Pending Review');
   });
 });

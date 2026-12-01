@@ -39,8 +39,8 @@ import {
 
 // ─── Process Tabs Indicator ─────────────────────────────────────
 function StepIndicator({ steps, currentStep, onStepClick }) {
-  const scrollRef = React.useRef(null);
-  const activeTabRef = React.useRef(null);
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+  const activeTabRef = React.useRef<HTMLButtonElement | null>(null);
 
   // Exclude the 'Done' / confirmation step from the process tabs strip
   const visibleSteps = steps.slice(0, steps.length - 1);
@@ -876,13 +876,13 @@ function CareRecommendationStep({ data, onChange, specialists, isLab, labTests, 
 
 // ─── Step 4: Appointment Selection ──────────────────────────────
 function AppointmentSelectionStep({ data, onChange, availability }) {
-  const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   // Group slots by date
   const slotsByDate = useMemo(() => {
-    const groups = {};
-    const availableSlots = availability.filter(s => !s.isBooked);
-    availableSlots.forEach(slot => {
+    const groups: Record<string, { date: string; dayName: string; slots: any[] }> = {};
+    const availableSlots = availability.filter((s: any) => !s.isBooked);
+    availableSlots.forEach((slot: any) => {
       if (!groups[slot.date]) {
         groups[slot.date] = {
           date: slot.date,
@@ -1211,7 +1211,17 @@ function ConfirmationStep({ result, data, clinic, isLab, labTest, specialistName
   );
 }
 
-function ConfirmRow({ label, value, highlight, badge }) {
+function ConfirmRow({
+  label,
+  value,
+  highlight,
+  badge,
+}: {
+  label: string;
+  value: any;
+  highlight?: boolean;
+  badge?: string;
+}) {
   return (
     <div className="flex items-center justify-between py-1">
       <span className="text-xs text-gray-500">{label}</span>
@@ -1227,7 +1237,7 @@ function ConfirmRow({ label, value, highlight, badge }) {
 
 // ─── Main Booking Page ──────────────────────────────────────────
 export default function BookingPage() {
-  const { slug } = useParams();
+  const { slug = '' } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { profile, user, isAuthenticated } = useAuth();
@@ -1236,22 +1246,32 @@ export default function BookingPage() {
 
   const isLab = searchParams.get('type') === 'laboratory';
 
-  const [clinic, setClinic] = useState(null);
+  const [clinic, setClinic] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [currentStep, setCurrentStep] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [bookingResult, setBookingResult] = useState(null);
+  const [bookingResult, setBookingResult] = useState<any>(null);
   const [labSearchQuery, setLabSearchQuery] = useState('');
   const [availability, setAvailability] = useState<any[]>([]);
 
   // Triage state
-  const [selectedComplaints, setSelectedComplaints] = useState([]);
+  const [selectedComplaints, setSelectedComplaints] = useState<string[]>([]);
   const [customComplaintText, setCustomComplaintText] = useState('');
-  const [redFlagChecks, setRedFlagChecks] = useState({});
+  const [redFlagChecks, setRedFlagChecks] = useState<Record<string, boolean>>({});
   const [noneRedFlagsApply, setNoneRedFlagsApply] = useState(false);
 
   // Form data
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    fullName: string;
+    phone: string;
+    email: string;
+    symptoms: string;
+    symptomDuration: string;
+    serviceType: string;
+    specialistType: string | null;
+    labTestId: string | null;
+    selectedSlot: any;
+  }>({
     fullName: '',
     phone: '',
     email: '',
@@ -1346,7 +1366,7 @@ export default function BookingPage() {
   const totalAmount = priceBreakdown.reduce((sum, item) => sum + item.amount, 0);
 
   // Triage helpers & derived state
-  const toggleComplaint = (categoryId) => {
+  const toggleComplaint = (categoryId: string) => {
     setSelectedComplaints((prev) =>
       prev.includes(categoryId)
         ? prev.filter((id) => id !== categoryId)
@@ -1354,7 +1374,7 @@ export default function BookingPage() {
     );
   };
 
-  const toggleRedFlag = (flagId) => {
+  const toggleRedFlag = (flagId: string) => {
     setRedFlagChecks((prev) => {
       const next = { ...prev, [flagId]: !prev[flagId] };
       return next;
@@ -1377,7 +1397,7 @@ export default function BookingPage() {
   }, [customComplaintText]);
 
   const effectiveComplaints = useMemo(() => {
-    const set = new Set(selectedComplaints);
+    const set = new Set<string>(selectedComplaints);
     for (const catId of detectedCategories) {
       if (catId && catId !== 'other') {
         set.add(catId);

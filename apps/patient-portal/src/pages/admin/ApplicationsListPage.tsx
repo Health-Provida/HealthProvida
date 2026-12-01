@@ -13,7 +13,7 @@ import { fetchApplications, approveApplication, rejectApplication } from '@/util
 import { useAuth } from '@/context/AuthContext';
 
 export default function ApplicationsListPage() {
-  const [applications, setApplications] = useState([]);
+  const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState('');
@@ -22,7 +22,7 @@ export default function ApplicationsListPage() {
   const [approveDialog, setApproveDialog] = useState({ open: false, id: null });
   const [rejectDialog, setRejectDialog] = useState({ open: false, id: null });
   const [actionLoading, setActionLoading] = useState(false);
-  const [actionError, setActionError] = useState(null);
+  const [actionError, setActionError] = useState<any>(null);
 
   const { hasAdminWrite } = useAuth();
   const navigate = useNavigate();
@@ -34,7 +34,7 @@ export default function ApplicationsListPage() {
       search: search || undefined,
     });
     if (!error) {
-      setApplications(data);
+      setApplications(data ?? []);
       setTotalCount(count);
     }
     setLoading(false);

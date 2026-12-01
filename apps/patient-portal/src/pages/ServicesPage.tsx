@@ -36,7 +36,7 @@ const AudienceSection = ({ icon, title, description, features, imageSrc, imageAl
         transition={{ duration: 0.7 }}
         className={`relative h-96 rounded-xl overflow-hidden shadow-2xl ${reverse ? 'md:col-start-2' : ''}`}
       >
-        <img class="absolute w-full h-full object-cover" alt={imageAlt} src={imageSrc} />
+        <img className="absolute w-full h-full object-cover" alt={imageAlt} src={imageSrc} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
       </motion.div>
       <motion.div

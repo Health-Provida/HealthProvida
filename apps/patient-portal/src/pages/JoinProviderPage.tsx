@@ -70,7 +70,25 @@ export default function JoinProviderPage() {
   const [direction, setDirection] = useState(1);
   const [submitted, setSubmitted] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    practitionerName: string;
+    practitionerType: string;
+    registrationNumber: string;
+    email: string;
+    phone: string;
+    address: string;
+    latitude: number | null;
+    longitude: number | null;
+    city: string;
+    state: string;
+    equipment: string[];
+    tags: string[];
+    specialties: string[];
+    supportedHMOs: string[];
+    facilityImages: Record<string, { file: File; preview: string } | null>;
+    operatingHours: { day: string; isOpen: boolean; openTime: string; closeTime: string }[];
+    appointmentSlotDuration: string;
+  }>({
     // Step 1 — Basic Info
     practitionerName: '',
     practitionerType: '',
@@ -108,7 +126,7 @@ export default function JoinProviderPage() {
   const [honeypot, setHoneypot] = useState('');
   const timestampTracker = useMemo(() => createTimestampTracker(), []);
   const [submitting, setSubmitting] = useState(false);
-  const [submitResult, setSubmitResult] = useState(null);
+  const [submitResult, setSubmitResult] = useState<{ type: string; message: string } | null>(null);
   const [tagInput, setTagInput] = useState('');
 
   useEffect(() => { timestampTracker.getLoadTime(); }, [timestampTracker]);
@@ -172,7 +190,7 @@ export default function JoinProviderPage() {
         ...prev,
         facilityImages: {
           ...prev.facilityImages,
-          [categoryKey]: { file, preview: reader.result },
+          [categoryKey]: { file, preview: typeof reader.result === 'string' ? reader.result : '' },
         },
       }));
     };
@@ -726,8 +744,9 @@ export default function JoinProviderPage() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            addCustomItem('equipment', e.target.value);
-                            e.target.value = '';
+                            const target = e.target as HTMLInputElement;
+                            addCustomItem('equipment', target.value);
+                            target.value = '';
                           }
                         }}
                       />
@@ -775,8 +794,9 @@ export default function JoinProviderPage() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            addCustomItem('specialties', e.target.value);
-                            e.target.value = '';
+                            const target = e.target as HTMLInputElement;
+                            addCustomItem('specialties', target.value);
+                            target.value = '';
                           }
                         }}
                       />

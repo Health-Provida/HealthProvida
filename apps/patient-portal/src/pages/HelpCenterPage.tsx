@@ -151,7 +151,7 @@ function AccordionItem({ q, a, isOpen, onToggle }) {
 const HelpCenterPage = () => {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('getting-started');
-  const [openFaq, setOpenFaq] = useState(null);
+  const [openFaq, setOpenFaq] = useState<any>(null);
 
   const currentCategory = categories.find((c) => c.id === activeCategory);
 
@@ -165,7 +165,7 @@ const HelpCenterPage = () => {
           )
           .map((f) => ({ ...f, categoryLabel: c.label }))
       )
-    : currentCategory?.faqs ?? [];
+    : currentCategory?.faqs.map((faq) => ({ ...faq, categoryLabel: currentCategory.label })) ?? [];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-teal-50">
@@ -182,7 +182,7 @@ const HelpCenterPage = () => {
                 height: `${80 + i * 40}px`,
                 top: `${10 + i * 12}%`,
                 left: `${5 + i * 15}%`,
-              }}
+              } as React.CSSProperties}
               animate={{ y: [0, -15, 0] }}
               transition={{ duration: 4 + i, repeat: Infinity, ease: 'easeInOut' }}
             />

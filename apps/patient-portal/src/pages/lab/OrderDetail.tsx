@@ -13,7 +13,7 @@ import { formatNaira, orderStatusLabel, orderTotal, orderTimelineSteps, orderSte
 import { useLabAuth } from '@/context/LabAuthContext';
 import { fetchLabOrder, updateOrderStatus, logLabActivity } from '@/utils/labQueries';
 
-function Field({ label, value }) {
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-gray-500">{label}</dt>
@@ -35,7 +35,7 @@ export default function LabOrderDetail() {
   });
 
   const mutation = useMutation({
-    mutationFn: ({ status }) => updateOrderStatus(orderId, status),
+    mutationFn: ({ status }: { status: string; message: string }) => updateOrderStatus(orderId, status),
     onSuccess: (_, { status, message }) => {
       queryClient.invalidateQueries({ queryKey: ['lab-order', orderId] });
       queryClient.invalidateQueries({ queryKey: ['lab-orders'] });
@@ -69,7 +69,7 @@ export default function LabOrderDetail() {
     );
   }
 
-  const advance = (status, message) => mutation.mutate({ status, message });
+  const advance = (status: string, message: string) => mutation.mutate({ status, message });
   const tests = order.tests || [];
   const patientName = order.patient?.full_name || 'Unknown Patient';
 

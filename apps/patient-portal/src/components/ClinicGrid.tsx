@@ -391,7 +391,7 @@ function formatTime12(time24) {
 }
 
 function ClinicDialog({ clinic, isOpen, onClose }) {
-  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [selectedSlot, setSelectedSlot] = useState<any>(null);
 
   if (!isOpen) return null;
 
@@ -657,7 +657,7 @@ function ClinicCard({ clinic, onClick }) {
 export default function ClinicCardsApp() {
   const navigate = useNavigate();
   const { clinics, loading, error } = useClinics();
-  const [sortedClinics, setSortedClinics] = useState([]);
+  const [sortedClinics, setSortedClinics] = useState<any[]>([]);
 
   // Sort by popularity: most reviews first, then by rating as tiebreaker
   useEffect(() => {

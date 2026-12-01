@@ -33,7 +33,7 @@ import {
  * @param {string} raw
  * @returns {string}
  */
-export function normalizeQuery(raw) {
+export function normalizeQuery(raw: string | null | undefined): string {
   if (!raw) return '';
   return raw
     .toLowerCase()
@@ -48,6 +48,14 @@ export function normalizeQuery(raw) {
 //  SEARCH INTENT RESOLUTION
 // ═════════════════════════════════════════════════════════════
 
+export interface SearchIntent {
+  originalQuery: string;
+  normalizedQuery: string;
+  searchTerms: string[];
+  intentType: 'specialty' | 'provider_type' | 'general';
+  resolvedSpecialty: string | null;
+}
+
 /**
  * Resolve a user's query into a structured search intent.
  *
@@ -60,9 +68,9 @@ export function normalizeQuery(raw) {
  *   resolvedSpecialty: string | null
  * }}
  */
-export function resolveSearchIntent(rawQuery) {
+export function resolveSearchIntent(rawQuery: string): SearchIntent {
   const normalized = normalizeQuery(rawQuery);
-  const result = {
+  const result: SearchIntent = {
     originalQuery: rawQuery,
     normalizedQuery: normalized,
     searchTerms: [normalized],
@@ -91,13 +99,16 @@ export function resolveSearchIntent(rawQuery) {
   }
 
   // 3. Try partial specialty match
-  const partialMatches = findSpecialtiesByPartialMatch(normalized);
+  const partialMatches = findSpecialtiesByPartialMatch(normalized) as Array<{
+    canonical: string;
+    matchTerms: string[];
+  }>;
   if (partialMatches.length > 0) {
     result.intentType = 'specialty';
     result.resolvedSpecialty = partialMatches[0].canonical;
-    const terms = new Set([normalized]);
+    const terms = new Set<string>([normalized]);
     partialMatches.forEach((spec) => {
-      spec.matchTerms.forEach((t) => terms.add(t));
+      spec.matchTerms.forEach((t: string) => terms.add(t));
     });
     result.searchTerms = Array.from(terms);
     return result;
@@ -125,12 +136,12 @@ export function resolveSearchIntent(rawQuery) {
  * @param {string} b
  * @returns {number} 0–1 similarity score
  */
-function bigramSimilarity(a, b) {
+function bigramSimilarity(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
 
-  const bigrams = (str) => {
-    const result = new Set();
+  const bigrams = (str: string): Set<string> => {
+    const result = new Set<string>();
     for (let i = 0; i < str.length - 1; i++) {
       result.add(str.slice(i, i + 2));
     }
@@ -157,7 +168,10 @@ function bigramSimilarity(a, b) {
  * @param {string[]} searchTerms
  * @returns {{ score: number, matched: boolean }}
  */
-function matchTermsAgainstText(text, searchTerms) {
+function matchTermsAgainstText(
+  text: string | null | undefined,
+  searchTerms: string[]
+): { score: number; matched: boolean } {
   if (!text || !searchTerms.length) return { score: 0, matched: false };
   const lower = text.toLowerCase();
 
@@ -198,7 +212,10 @@ function matchTermsAgainstText(text, searchTerms) {
  * @param {string[]} searchTerms
  * @returns {{ score: number, matched: boolean }}
  */
-function matchTermsAgainstArray(items, searchTerms) {
+function matchTermsAgainstArray(
+  items: string[] | null | undefined,
+  searchTerms: string[]
+): { score: number; matched: boolean } {
   if (!items || !items.length || !searchTerms.length) return { score: 0, matched: false };
 
   let bestScore = 0;
@@ -233,7 +250,11 @@ const WEIGHTS = {
  * @param {string} originalQuery — raw user query (for exact match bonus)
  * @returns {number} 0–100 relevance score
  */
-export function calculateQueryScore(clinic, searchTerms, originalQuery) {
+export function calculateQueryScore(
+  clinic: any,
+  searchTerms: string[],
+  originalQuery?: string
+): number {
   if (!searchTerms.length) return 0;
 
   let totalScore = 0;
@@ -304,7 +325,10 @@ export function calculateQueryScore(clinic, searchTerms, originalQuery) {
  * @param {string} locationQuery — user's location search
  * @returns {{ score: number, distanceKm: number|null, tier: string }}
  */
-export function calculateLocationScore(clinic, locationQuery) {
+export function calculateLocationScore(
+  clinic: any,
+  locationQuery?: string
+): { score: number; distanceKm: number | null; tier: string } {
   if (!locationQuery || !locationQuery.trim() || locationQuery === 'Current Location') {
     return { score: 100, distanceKm: null, tier: 'none' };
   }
@@ -316,7 +340,7 @@ export function calculateLocationScore(clinic, locationQuery) {
 
   // ── 2. Coordinate-based distance ─────────────────────────
   const resolvedLocation = resolveAbujaLocation(q);
-  let distanceKm = null;
+  let distanceKm: number | null = null;
 
   if (resolvedLocation && clinic.latitude != null && clinic.longitude != null) {
     distanceKm = haversineDistance(
@@ -340,7 +364,7 @@ export function calculateLocationScore(clinic, locationQuery) {
 
   if (distanceKm != null) {
     // Distance-based scoring (always computed when coordinates exist)
-    let distScore;
+    let distScore: number;
     if (distanceKm <= 2) {
       distScore = 95;
       tier = tier === 'exact' ? 'exact' : 'very_near';
@@ -373,6 +397,17 @@ export function calculateLocationScore(clinic, locationQuery) {
 //  MAIN SEARCH FUNCTION
 // ═════════════════════════════════════════════════════════════
 
+export interface SearchMeta {
+  originalQuery: string;
+  resolvedSpecialty: string | null;
+  intentType: 'specialty' | 'provider_type' | 'general';
+  searchTerms: string[];
+  hasExactLocationMatches: boolean;
+  expandedToNearby: boolean;
+  totalResults: number;
+  locationName: string | null;
+}
+
 /**
  * Search providers with intelligent query understanding and
  * proximity-based location ranking.
@@ -398,12 +433,17 @@ export function calculateLocationScore(clinic, locationQuery) {
  *   }
  * }}
  */
-export function searchProviders(clinics, query, location) {
-  const hasQuery = query && query.trim().length > 0;
-  const hasLocation = location && location.trim().length > 0 && location.trim() !== 'Current Location';
+export function searchProviders(
+  clinics: any[],
+  query?: string,
+  location?: string
+): { results: any[]; searchMeta: SearchMeta } {
+  const hasQuery = Boolean(query && query.trim().length > 0);
+  const trimmedLocation = (location || '').trim();
+  const hasLocation = trimmedLocation.length > 0 && trimmedLocation !== 'Current Location';
 
   // ── Resolve search intent ────────────────────────────────
-  const intent = hasQuery ? resolveSearchIntent(query) : {
+  const intent: SearchIntent = hasQuery ? resolveSearchIntent(query!) : {
     originalQuery: '',
     normalizedQuery: '',
     searchTerms: [],
@@ -412,7 +452,7 @@ export function searchProviders(clinics, query, location) {
   };
 
   // ── Resolve location ─────────────────────────────────────
-  const resolvedLoc = hasLocation ? resolveAbujaLocation(location.trim()) : null;
+  const resolvedLoc = hasLocation ? resolveAbujaLocation(trimmedLocation) : null;
 
   // ── Score every clinic ───────────────────────────────────
   let exactLocationMatchCount = 0;
@@ -426,7 +466,7 @@ export function searchProviders(clinics, query, location) {
 
     // Location score (0–100)
     const locResult = hasLocation
-      ? calculateLocationScore(clinic, location.trim())
+      ? calculateLocationScore(clinic, trimmedLocation)
       : { score: 100, distanceKm: null, tier: 'none' };
 
     // Track stats
@@ -436,7 +476,7 @@ export function searchProviders(clinics, query, location) {
     }
 
     // ── Composite score ────────────────────────────────────
-    let compositeScore;
+    let compositeScore: number;
     if (hasQuery && hasLocation) {
       // Both query and location — weight query higher
       compositeScore = (queryScore * 0.6) + (locResult.score * 0.4);
@@ -462,7 +502,7 @@ export function searchProviders(clinics, query, location) {
   });
 
   // ── Filter: only keep clinics that match SOMETHING ───────
-  let results;
+  let results: any[];
   if (hasQuery) {
     // When there's a query, filter to clinics with non-zero query relevance
     results = scored.filter((c) => c._queryScore > 0);
@@ -499,7 +539,7 @@ export function searchProviders(clinics, query, location) {
     && exactLocationMatchCount === 0
     && results.length > 0;
 
-  const searchMeta = {
+  const searchMeta: SearchMeta = {
     originalQuery: query || '',
     resolvedSpecialty: intent.resolvedSpecialty,
     intentType: intent.intentType,
@@ -507,7 +547,7 @@ export function searchProviders(clinics, query, location) {
     hasExactLocationMatches: exactLocationMatchCount > 0,
     expandedToNearby,
     totalResults: results.length,
-    locationName: resolvedLoc ? resolvedLoc.name : (hasLocation ? location.trim() : null),
+    locationName: resolvedLoc ? resolvedLoc.name : (hasLocation ? trimmedLocation : null),
   };
 
   return { results, searchMeta };

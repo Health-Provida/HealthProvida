@@ -22,7 +22,7 @@ export default function LabTests() {
   });
 
   const toggleMutation = useMutation({
-    mutationFn: ({ testId, isActive }) => toggleLabTest(testId, isActive),
+    mutationFn: ({ testId, isActive }: { testId: any; isActive: boolean }) => toggleLabTest(testId, isActive),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['lab-tests'] });
       toast.success(data.is_active ? 'Test listed' : 'Test unlisted', { description: data.name });

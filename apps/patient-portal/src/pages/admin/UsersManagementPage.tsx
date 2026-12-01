@@ -12,7 +12,7 @@ import { fetchUsers, updateUserRole } from '@/utils/adminQueries';
 import { useAuth } from '@/context/AuthContext';
 
 export default function UsersManagementPage() {
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState('');

@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
+export interface RotatingTextProps {
+  words?: string[];
+  interval?: number;
+  initialDelay?: number;
+  className?: string;
+}
+
 /**
  * RotatingText
  * Cycles through a list of words/phrases with a smooth vertical crossfade.
@@ -10,16 +17,16 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
  *  - interval   {number}    Milliseconds between transitions (default 2800).
  *  - className  {string}    Extra class names for the wrapper span.
  */
-const RotatingText = ({ words = [], interval = 2800, initialDelay = 0, className = '' }) => {
+const RotatingText = ({ words = [], interval = 2800, initialDelay = 0, className = '' }: RotatingTextProps) => {
   const [index, setIndex] = useState(0);
-  const [averageWidth, setAverageWidth] = useState(null);
+  const [averageWidth, setAverageWidth] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
-  const timerRef = useRef(null);
-  const measureRef = useRef(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const measureRef = useRef<HTMLSpanElement | null>(null);
 
   // Measure the average width of all words to lock container width and keep surrounding text fixed.
   useEffect(() => {
-    if (!words || words.length === 0) return;
+    if (!words || words.length === 0) return undefined;
 
     const measure = () => {
       if (!measureRef.current) return;
@@ -50,7 +57,7 @@ const RotatingText = ({ words = [], interval = 2800, initialDelay = 0, className
 
   // Advance to the next word on every tick.
   useEffect(() => {
-    if (words.length <= 1) return;
+    if (words.length <= 1) return undefined;
 
     // Wait for the initialDelay before starting the rotation interval,
     // so the first word is shown statically when the page loads.
@@ -62,7 +69,9 @@ const RotatingText = ({ words = [], interval = 2800, initialDelay = 0, className
 
     return () => {
       clearTimeout(delayRef);
-      clearInterval(timerRef.current);
+      if (timerRef.current !== null) {
+        clearInterval(timerRef.current);
+      }
     };
   }, [words.length, interval, initialDelay]);
 
@@ -78,7 +87,7 @@ const RotatingText = ({ words = [], interval = 2800, initialDelay = 0, className
       y: 0,
       transition: {
         duration: prefersReducedMotion ? 0.15 : 0.45,
-        ease: 'easeOut',
+        ease: 'easeOut' as const,
       },
     },
     exit: {
@@ -86,7 +95,7 @@ const RotatingText = ({ words = [], interval = 2800, initialDelay = 0, className
       y: prefersReducedMotion ? 0 : -16,
       transition: {
         duration: prefersReducedMotion ? 0.15 : 0.35,
-        ease: 'easeIn',
+        ease: 'easeIn' as const,
       },
     },
   };

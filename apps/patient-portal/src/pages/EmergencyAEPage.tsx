@@ -43,21 +43,34 @@ const FIRST_AID_TIPS = [
   },
 ];
 
+interface EmergencyClinic {
+  phone?: string | null;
+  address?: string | null;
+  practitioner_name?: string | null;
+  image_src?: string | null;
+  [key: string]: any;
+}
+
 export default function EmergencyAEPage() {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [clinic, setClinic] = useState(null);
+  const [clinic, setClinic] = useState<EmergencyClinic | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Parse confirmed symptoms from search params
-  const confirmedSymptoms = searchParams.get('symptoms')
-    ? decodeURIComponent(searchParams.get('symptoms')).split('||')
+  const rawSymptoms = searchParams.get('symptoms');
+  const confirmedSymptoms = rawSymptoms
+    ? decodeURIComponent(rawSymptoms).split('||')
     : [];
 
   useEffect(() => {
     async function load() {
+      if (!slug) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       const result = await fetchClinicBySlug(slug);
       if (result.data) setClinic(result.data);

@@ -8,6 +8,22 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertTriangle, CheckCircle } from 'lucide-react';
 
+export interface ConfirmDialogProps {
+  open: boolean;
+  onOpenChange?: (open: boolean) => void;
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: 'default' | 'danger';
+  showTextarea?: boolean;
+  textareaLabel?: string;
+  textareaPlaceholder?: string;
+  textareaRequired?: boolean;
+  onConfirm?: (notes?: any) => void | Promise<void>;
+  loading?: boolean;
+}
+
 export default function ConfirmDialog({
   open,
   onOpenChange,
@@ -22,9 +38,9 @@ export default function ConfirmDialog({
   textareaRequired = false,
   onConfirm,
   loading = false,
-}) {
+}: ConfirmDialogProps) {
   const [textValue, setTextValue] = useState('');
-  const overlayRef = useRef(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
   const isDanger = variant === 'danger';
 
@@ -42,12 +58,13 @@ export default function ConfirmDialog({
         document.body.style.overflow = originalStyle;
       };
     }
+    return undefined;
   }, [open]);
 
   // Close on Escape key
   useEffect(() => {
-    if (!open) return;
-    const handleKey = (e) => {
+    if (!open) return undefined;
+    const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !loading) {
         onOpenChange?.(false);
       }
@@ -66,7 +83,7 @@ export default function ConfirmDialog({
     onOpenChange?.(false);
   };
 
-  const handleOverlayClick = (e) => {
+  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === overlayRef.current && !loading) {
       onOpenChange?.(false);
     }

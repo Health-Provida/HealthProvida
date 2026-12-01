@@ -24,7 +24,7 @@ export default function LabResultDetail() {
     enabled: !!resultId,
   });
 
-  const [localRows, setLocalRows] = useState([]);
+  const [localRows, setLocalRows] = useState<any[]>([]);
   const [summary, setSummary] = useState('');
   const [comment, setComment] = useState('');
 

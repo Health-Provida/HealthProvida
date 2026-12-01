@@ -10,7 +10,7 @@ import SearchFilter from '@/components/admin/SearchFilter';
 import { fetchAllAppointments, updateAppointmentStatus } from '@/utils/adminQueries';
 
 export default function AppointmentsManagementPage() {
-  const [appointments, setAppointments] = useState([]);
+  const [appointments, setAppointments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');

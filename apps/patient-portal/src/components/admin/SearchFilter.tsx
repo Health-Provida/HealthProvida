@@ -5,29 +5,50 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 
+export interface FilterOption {
+  value: string;
+  label: string;
+}
+
+export interface SearchFilterConfig {
+  key: string;
+  label: string;
+  options: FilterOption[];
+  value?: string;
+}
+
+export interface SearchFilterProps {
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  searchPlaceholder?: string;
+  filters?: SearchFilterConfig[];
+  onFilterChange?: (key: string, value: string) => void;
+  onClearAll?: () => void;
+  className?: string;
+}
+
 export default function SearchFilter({
   searchValue = '',
   onSearchChange,
   searchPlaceholder = 'Search...',
   filters = [],
-  // filters: Array<{ key: string, label: string, options: Array<{ value: string, label: string }>, value: string }>
   onFilterChange,
   onClearAll,
   className = '',
-}) {
+}: SearchFilterProps) {
   const [localSearch, setLocalSearch] = useState(searchValue);
-  const debounceRef = useRef(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setLocalSearch(searchValue);
   }, [searchValue]);
 
-  const handleSearchInput = (e) => {
+  const handleSearchInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setLocalSearch(val);
 
     // Debounce search
-    clearTimeout(debounceRef.current);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       onSearchChange?.(val);
     }, 300);

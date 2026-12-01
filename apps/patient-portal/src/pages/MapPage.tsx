@@ -321,22 +321,22 @@ export default function MapPage() {
   const { clinics, loading } = useClinics();
 
   // ── Map state ──────────────────────────────────────────────
-  const mapContainerRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markersRef = useRef(new Map()); // clinicId → { marker, element }
-  const infoWindowRef = useRef(null);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const markersRef = useRef<Map<any, any>>(new Map()); // clinicId → { marker, element }
+  const infoWindowRef = useRef<any>(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
 
   // ── User location ──────────────────────────────────────────
-  const [userLocation, setUserLocation] = useState(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locatingUser, setLocatingUser] = useState(false);
 
   // ── UI state ───────────────────────────────────────────────
-  const [activeClinicId, setActiveClinicId] = useState(null);
-  const [hoveredClinicId, setHoveredClinicId] = useState(null);
+  const [activeClinicId, setActiveClinicId] = useState<string | number | null>(null);
+  const [hoveredClinicId, setHoveredClinicId] = useState<string | number | null>(null);
   const [mobileView, setMobileView] = useState('list'); // 'list' | 'map'
-  const [mapBounds, setMapBounds] = useState(null);
+  const [mapBounds, setMapBounds] = useState<any>(null);
 
   // ── Filter state ───────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
@@ -345,7 +345,7 @@ export default function MapPage() {
 
   // ── Derived data ───────────────────────────────────────────
   const practiceTypes = useMemo(() => {
-    const set = new Set();
+    const set = new Set<string>();
     clinics.forEach(c => { if (c.practice_type) set.add(c.practice_type); });
     return [...set].sort();
   }, [clinics]);
@@ -556,8 +556,10 @@ export default function MapPage() {
       marker.addListener('click', () => {
         const distText = clinic.distanceKm != null && clinic.distanceKm !== Infinity
           ? formatDistance(clinic.distanceKm) : '';
-        infoWindowRef.current.setContent(buildInfoWindowContent(clinic, distText));
-        infoWindowRef.current.open(map, marker);
+        if (infoWindowRef.current) {
+          infoWindowRef.current.setContent(buildInfoWindowContent(clinic, distText));
+          infoWindowRef.current.open(map, marker);
+        }
         setActiveClinicId(clinic.id);
 
         // Scroll list to this clinic
