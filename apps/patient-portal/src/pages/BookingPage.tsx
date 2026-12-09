@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * BookingPage.jsx
  * ──────────────────────────────────────────────────────────────
@@ -1018,7 +1019,7 @@ function BookingSummaryStep({ clinic, data, priceBreakdown, totalAmount, isLab, 
       <div className="bg-white rounded-xl border border-gray-100 p-4">
         <div className="flex items-center gap-3">
           {clinic?.image_src && (
-            <img src={clinic.image_src} alt="" className="w-12 h-12 rounded-lg object-cover" />
+            <ResponsiveImage src={clinic.image_src} alt="" className="w-12 h-12 rounded-lg object-cover" />
           )}
           <div className="min-w-0">
             <p className="text-sm font-bold text-gray-900 truncate">{clinic?.practitioner_name}</p>
@@ -1340,13 +1341,14 @@ export default function BookingPage() {
     if (!clinic) return;
     let cancelled = false;
     booking.getAvailability(clinic.id).then((slots: any[]) => {
-      if (!cancelled) setAvailability(slots ?? []);
+      if (!cancelled) setAvailability((slots ?? []).flatMap(day => (day.slots ?? []).map(slot => ({...slot,date:day.date,dayName:day.day,displayTime:slot.time,time:slot.rawTime}))));
     });
     return () => { cancelled = true; };
-  }, [clinic, booking]);
+  }, [clinic, booking.getAvailability]);
 
   // Computed values
-  const labTest = booking.LAB_TESTS.find(t => t.id === formData.labTestId);
+  const clinicTests = booking.LAB_TESTS.filter(t => String(t.clinicId) === String(clinic?.id));
+  const labTest = clinicTests.find(t => t.id === formData.labTestId);
   const specialist = booking.SPECIALISTS.find(s => s.id === formData.specialistType);
   const specialistName = specialist?.name || '';
 
@@ -1501,7 +1503,7 @@ export default function BookingPage() {
           toast({ title: 'Booking failed', description: result.error, variant: 'destructive' });
         }
       } catch (err) {
-        toast({ title: 'Error', description: 'Something went wrong. Please try again.', variant: 'destructive' });
+        toast({ title: 'Error', description: err instanceof Error ? err.message : 'Please try again.', variant: 'destructive' });
       } finally {
         setIsProcessing(false);
       }
@@ -1597,7 +1599,7 @@ export default function BookingPage() {
                     onChange={updateForm}
                     specialists={[]}
                     isLab={true}
-                    labTests={booking.LAB_TESTS}
+                    labTests={clinicTests}
                     labSearchQuery={labSearchQuery}
                     onLabSearchChange={setLabSearchQuery}
                   />

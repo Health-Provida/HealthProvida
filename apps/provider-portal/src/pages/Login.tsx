@@ -1,3 +1,4 @@
+import { patientOrigin } from "@/lib/patient-origin";
 /**
  * LoginPage.tsx
  * ──────────────────────────────────────────────────────────────
@@ -299,7 +300,7 @@ export default function LoginPage() {
                     This portal is for verified healthcare providers only.
                     <br />
                     Patients should use the{" "}
-                    <a href="/" className="font-medium text-primary hover:underline">
+                    <a href={patientOrigin} className="font-medium text-primary hover:underline">
                       main app
                     </a>
                     .

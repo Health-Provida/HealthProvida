@@ -10,7 +10,7 @@ export function HealthProvidaLogo({
   if (!showWordmark) {
     return (
       <img
-        src="/health-provida-icon.png"
+        src={import.meta.env.BASE_URL + "health-provida-icon.png"}
         alt="Health Provida"
         className={cn("h-9 w-9 object-contain", className)}
       />
@@ -20,7 +20,7 @@ export function HealthProvidaLogo({
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <img
-        src="/health-provida-logo.png"
+        src={import.meta.env.BASE_URL + "health-provida-logo.png"}
         alt="Health Provida"
         className="h-8 w-auto object-contain"
         width={1024}
@@ -33,6 +33,6 @@ export function HealthProvidaLogo({
 
 export function HealthProvidaIcon({ className }: { className?: string }) {
   return (
-    <img src="/health-provida-icon.png" alt="" aria-hidden="true" className={cn("h-8 w-8", className)} />
+    <img src={import.meta.env.BASE_URL + "health-provida-icon.png"} alt="" aria-hidden="true" className={cn("h-8 w-8", className)} />
   );
 }

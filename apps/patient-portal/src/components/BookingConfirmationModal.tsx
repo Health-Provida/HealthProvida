@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * BookingConfirmationModal.jsx
  * ──────────────────────────────────────────────────────────────
@@ -154,7 +155,7 @@ export default function BookingConfirmationModal({
                   {/* Clinic image banner */}
                   <div className="h-32 bg-gradient-to-br from-blue-600 to-green-600 overflow-hidden">
                     {clinic?.image_src && (
-                      <img
+                      <ResponsiveImage
                         src={clinic.image_src}
                         alt={clinic.practitioner_name}
                         className="w-full h-full object-cover opacity-40"
@@ -215,8 +216,8 @@ export default function BookingConfirmationModal({
                   <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-100">
                     <CreditCard className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-medium text-amber-800">Payment integration coming soon</p>
-                      <p className="text-xs text-amber-600 mt-0.5">Your booking will be confirmed directly for now — no payment required.</p>
+                      <p className="text-sm font-medium text-amber-800">Secure payment with Paystack</p>
+                      <p className="text-xs text-amber-600 mt-0.5">Complete checkout to confirm your booking.</p>
                     </div>
                   </div>
 

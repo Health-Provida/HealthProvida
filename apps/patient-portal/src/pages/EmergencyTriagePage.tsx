@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * EmergencyTriagePage.jsx
  * ──────────────────────────────────────────────────────────────
@@ -116,6 +117,10 @@ export default function EmergencyTriagePage() {
           name="description"
           content="Immediate emergency medical care guidance and 24/7 Accident & Emergency hospital locations."
         />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content="Urgent: Emergency Care Required | HealthProvida" />
+        <meta property="og:description" content="Immediate emergency medical care guidance and 24/7 Accident & Emergency hospital locations." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-orange-50/80">
@@ -318,7 +323,7 @@ export default function EmergencyTriagePage() {
                     >
                       <div className="flex items-start gap-3.5">
                         {hospital.image_src && (
-                          <img
+                          <ResponsiveImage
                             src={hospital.image_src}
                             alt=""
                             className="w-14 h-14 rounded-xl object-cover flex-shrink-0 ring-1 ring-gray-200"

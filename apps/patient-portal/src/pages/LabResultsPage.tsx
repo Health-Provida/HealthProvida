@@ -68,43 +68,43 @@ async function fetchPatientLabResults(userId: string): Promise<LabResult[]> {
       test_name,
       sample_id,
       status,
-      date,
+      date:published_at,
       summary,
       comment,
       report_url,
-      result_rows,
-      lab_orders!inner(patient_id, labs(name))
+      result_rows:lab_result_rows(analyte,value,range:ref_range,flag,sort_order),
+      reporting_lab, sample_reference, lab_orders!inner(patient_id,order_number)
     `)
     .eq("lab_orders.patient_id", userId)
     .eq("status", "published")
-    .order("date", { ascending: false });
+    .order("published_at", { ascending: false });
 
   if (error) {
     console.error("fetchPatientLabResults:", error.message);
-    return [];
+    throw error;
   }
 
   return (data ?? []).map((r: any) => ({
     id: r.id,
-    order_id: r.order_id,
+    order_id: r.lab_orders?.order_number ?? String(r.order_id),
     test_name: r.test_name ?? "",
-    sample_id: r.sample_id ?? "",
+    sample_id: r.sample_reference ?? String(r.sample_id),
     status: r.status,
     date: r.date,
     summary: r.summary ?? "",
     comment: r.comment ?? "",
     report_url: r.report_url,
-    lab_name: r.lab_orders?.labs?.name ?? "Laboratory",
-    rows: Array.isArray(r.result_rows) ? r.result_rows : [],
+    lab_name: r.reporting_lab ?? "Laboratory",
+    rows: Array.isArray(r.result_rows) ? r.result_rows.sort((a, b) => a.sort_order - b.sort_order) : [],
   }));
 }
 
 function FlagBadge({ flag }: { flag: string }) {
-  if (flag === "High") {
+  if (flag === "High" || flag === "Critical") {
     return (
       <Badge variant="destructive" className="text-xs">
         <AlertTriangle className="mr-1 h-3 w-3" />
-        High
+        {flag}
       </Badge>
     );
   }
@@ -126,10 +126,11 @@ function FlagBadge({ flag }: { flag: string }) {
 
 export default function LabResultsPage() {
   const { user } = useAuth();
+  const [downloadError, setDownloadError] = useState("");
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("all");
 
-  const { data: results = [], isLoading } = useQuery({
+  const { data: results = [], isLoading, isError } = useQuery({
     queryKey: ["patient-lab-results", user?.id],
     queryFn: () => fetchPatientLabResults(user!.id),
     enabled: !!user?.id,
@@ -157,10 +158,16 @@ export default function LabResultsPage() {
 
   async function handleDownload(result: LabResult) {
     if (result.report_url) {
-      window.open(result.report_url, "_blank");
+      setDownloadError("");
+      // Older rows may contain a public URL. Re-sign the object in the private bucket.
+      const path = result.report_url.split("/object/public/lab-results/").pop()!;
+      const signed = await supabase?.storage.from("lab-results").createSignedUrl(path, 60, { download: true });
+      if (signed?.data) window.location.assign(signed.data.signedUrl);
+      else setDownloadError("Unable to download this report. Please try again.");
     }
   }
 
+  if (isError) return <p role="alert">Unable to load your reports. Please try again.</p>;
   if (isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
@@ -174,6 +181,7 @@ export default function LabResultsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+      {downloadError && <p role="alert">{downloadError}</p>}
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
           <Microscope className="h-5 w-5 text-primary" />

@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link, useNavigate } from 'react-router-dom';
@@ -212,7 +213,7 @@ function AppointmentCard({ appointment, onCancel, isCancelling }) {
     <div className="flex items-start gap-4 p-4 rounded-2xl border border-gray-100 hover:border-blue-100 hover:bg-blue-50/20 transition group">
       {/* Clinic image */}
       <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-        <img
+        <ResponsiveImage
           src={appointment.clinicImage}
           alt={appointment.clinicName}
           className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
@@ -635,7 +636,7 @@ export default function ProfilePage() {
                 <div className="relative flex-shrink-0">
                   <div className="w-20 h-20 rounded-2xl overflow-hidden bg-gradient-to-br from-blue-500 to-green-500 flex items-center justify-center shadow-lg relative">
                     {profile?.avatar_url ? (
-                      <img src={profile.avatar_url} alt={userName} className="w-full h-full object-cover" />
+                      <ResponsiveImage src={profile.avatar_url} alt={userName} className="w-full h-full object-cover" />
                     ) : (
                       <span className="text-white text-3xl font-bold">{userInitial}</span>
                     )}
@@ -827,7 +828,7 @@ export default function ProfilePage() {
                     className="group flex gap-4 p-4 rounded-2xl border border-gray-100 hover:border-blue-100 hover:bg-blue-50/30 transition"
                   >
                     <div className="w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-                      <img src={clinic.image_src} alt={clinic.practitioner_name} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                      <ResponsiveImage src={clinic.image_src} alt={clinic.practitioner_name} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-semibold text-gray-900 text-sm truncate group-hover:text-blue-700 transition">{clinic.practitioner_name}</h4>

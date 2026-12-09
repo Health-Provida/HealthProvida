@@ -1,11 +1,13 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Mail, MapPin, Phone, User, CheckCircle, ArrowRight, ArrowLeft,
   Stethoscope, Shield, Tag, Clock, Upload, Trash2, Image,
-  Home, X, Search, Lock, Info, Monitor, Armchair, FlaskConical, Syringe
+  X, Search, Lock, Info, Monitor, Armchair, FlaskConical, Syringe
 } from 'lucide-react';
+import { documentTypes, photoTypes } from '@/utils/applicationFiles';
 import { submitProviderApplication } from '@/utils/submitProviderApplication';
 import { availableHMOs } from '@/constants/hmos';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
@@ -64,11 +66,11 @@ const THEME = {
 };
 
 // ─── Component ────────────────────────────────────────────────────
-export default function JoinProviderPage() {
+export default function JoinProviderPage({ onSubmitted }: { onSubmitted: () => void }) {
   const [currentStep, setCurrentStep] = useState(1);
   const [maxVisitedStep, setMaxVisitedStep] = useState(1);
   const [direction, setDirection] = useState(1);
-  const [submitted, setSubmitted] = useState(false);
+  const [registrationFile, setRegistrationFile] = useState<File | null>(null);
 
   const [formData, setFormData] = useState<{
     practitionerName: string;
@@ -285,13 +287,14 @@ export default function JoinProviderPage() {
     const submissionData = {
       ...formData,
       facilityImages: getFacilityImagesArray(),
+      registrationFile,
     };
 
     const result = await submitProviderApplication(submissionData);
     setSubmitting(false);
 
     if (result.success) {
-      setSubmitted(true);
+      onSubmitted();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       setSubmitResult({ type: 'error', message: result.error || 'Something went wrong. Please try again.' });
@@ -321,86 +324,6 @@ export default function JoinProviderPage() {
   );
 
   // ═══════════════════════════════════════════════════════════════
-  //  SUCCESS STATE
-  // ═══════════════════════════════════════════════════════════════
-  if (submitted) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col">
-        {/* Minimal header */}
-        <header className="w-full bg-white border-b border-gray-200 py-4">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6">
-            <Link to="/" className="inline-block">
-              <img src={logo} className="w-28 sm:w-36 h-auto" alt="HealthProvida" />
-            </Link>
-          </div>
-        </header>
-
-        <div className="flex-1 flex items-center justify-center px-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-            className="text-center max-w-lg"
-          >
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-              className="w-24 h-24 mx-auto mb-8 rounded-full flex items-center justify-center shadow-lg bg-green-600"
-            >
-              <CheckCircle className="w-12 h-12 text-white" strokeWidth={2.5} />
-            </motion.div>
-
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="text-3xl md:text-4xl font-bold text-gray-900 mb-4"
-            >
-              Application Submitted!
-            </motion.h1>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 }}
-              className="text-gray-500 text-lg mb-3 leading-relaxed"
-            >
-              Thank you for applying to join the HealthProvida network.
-              Our team will review your application and get back to you within 2–3 business days.
-            </motion.p>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 }}
-              className="text-gray-400 text-sm mb-10"
-            >
-              A confirmation email has been sent to <span className="font-medium text-gray-600">{formData.email}</span>
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 }}
-            >
-              <Link
-                to="/"
-                className="inline-flex items-center gap-2 px-8 py-3.5 text-white font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 transition-all shadow-md hover:shadow-lg"
-              >
-                <Home size={18} />
-                Return Home
-              </Link>
-            </motion.div>
-          </motion.div>
-        </div>
-
-        <PageFooter />
-      </div>
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════════
   //  MULTI-STEP FORM
   // ═══════════════════════════════════════════════════════════════
   return (
@@ -412,7 +335,7 @@ export default function JoinProviderPage() {
           <div className="flex items-center justify-between h-14">
             {/* Logo */}
             <Link to="/" className="flex-shrink-0">
-              <img src={logo} className="w-28 sm:w-32 h-auto" alt="HealthProvida" />
+              <ResponsiveImage src={logo} className="w-28 sm:w-32 h-auto" alt="HealthProvida" />
             </Link>
 
             {/* Right side label */}
@@ -598,6 +521,13 @@ export default function JoinProviderPage() {
 
                       {/* Divider */}
                       <hr className="border-gray-100 my-2" />
+
+                      <label className="block text-sm font-semibold text-gray-700">
+                        Registration document (optional)
+                        <span className="block font-normal text-gray-500">Private verification copy · PDF, JPEG or PNG up to 5 MB</span>
+                        <input type="file" accept={documentTypes} className="mt-2 block" onChange={event => setRegistrationFile(event.target.files?.[0] ?? null)} />
+                        {registrationFile && <span>{registrationFile.name}</span>}
+                      </label>
 
                       {/* Contact info */}
                       <div className="grid md:grid-cols-2 gap-5">
@@ -991,7 +921,7 @@ export default function JoinProviderPage() {
                             {uploaded ? (
                               /* Uploaded preview */
                               <div className="relative group">
-                                <img
+                                <ResponsiveImage
                                   src={uploaded.preview}
                                   alt={cat.label}
                                   className="w-full h-36 object-cover rounded-lg border border-gray-100"
@@ -1019,7 +949,7 @@ export default function JoinProviderPage() {
                                 <p className="text-gray-400 text-xs mt-1">or drag and drop</p>
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept={photoTypes}
                                   onChange={(e) => handleCategoryImageChange(cat.key, e)}
                                   className="hidden"
                                 />

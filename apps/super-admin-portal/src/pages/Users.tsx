@@ -43,43 +43,30 @@ interface UserProfile {
 }
 
 async function fetchUsers(): Promise<UserProfile[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("profiles")
     .select("id, email, full_name, role, status, created_at")
     .order("created_at", { ascending: false });
   if (error) {
-    console.error("fetchUsers:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return data ?? [];
 }
 
 async function updateUserRole(userId: string, role: string) {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ role, updated_at: new Date().toISOString() })
-    .eq("id", userId)
-    .select()
-    .single();
+  if (!supabase) throw new Error("Database unavailable");
+  const {error} = await supabase.rpc("manage_profile_access",{target_user:userId,new_role:role});
   if (error) throw new Error(error.message);
-  return data;
 }
 
-async function deactivateUser(userId: string) {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ status: "inactive", updated_at: new Date().toISOString() })
-    .eq("id", userId)
-    .select()
-    .single();
+async function deactivateUser(userId:string) {
+  if (!supabase) throw new Error("Database unavailable");
+  const {error} = await supabase.rpc("manage_profile_access",{target_user:userId,deactivate:true});
   if (error) throw new Error(error.message);
-  return data;
 }
 
-const ROLES = ["patient", "provider", "admin", "super_admin", "lab_staff"];
+const ROLES = ["patient", "provider", "moderator", "admin", "super_admin"];
 
 export default function UsersPage() {
   const [search, setSearch] = useState("");

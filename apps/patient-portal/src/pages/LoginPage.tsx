@@ -1,3 +1,4 @@
+import { portalUrl } from '@/utils/portalUrl';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -41,7 +42,7 @@ export default function LoginPage() {
       if (from) {
         navigate(from, { replace: true });
       } else if (isAdmin) {
-        navigate('/admin', { replace: true });
+        window.location.replace(portalUrl('admin'));
       } else {
         navigate('/', { replace: true });
       }

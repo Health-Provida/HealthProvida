@@ -182,9 +182,7 @@ export async function fetchUsers({
 export async function updateUserRole(userId: any, newRole: string): Promise<AdminMutationResult> {
   if (!supabase) return { error: NO_CLIENT };
   const { error } = await supabase
-    .from('profiles')
-    .update({ role: newRole })
-    .eq('id', userId);
+    .rpc('manage_profile_access', { target_user: userId, new_role: newRole });
 
   if (!error) {
     await logAdminAction('change_role', 'profile', String(userId), { new_role: newRole });

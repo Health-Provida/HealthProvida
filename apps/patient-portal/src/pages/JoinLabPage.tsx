@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * Task 3.6 — Lab Onboarding / Registration Flow
  *
@@ -263,7 +264,8 @@ export default function JoinLabPage() {
     setSubmitResult(null);
 
     try {
-      if (supabase) {
+      if (!supabase) throw new Error('Lab registration is unavailable.');
+      {
         const { error } = await supabase.from('lab_applications').insert({
           lab_name: formData.labName,
           registration_number: formData.registrationNumber,
@@ -334,7 +336,7 @@ export default function JoinLabPage() {
         <header className="w-full bg-white border-b border-gray-200 py-4">
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             <Link to="/" className="inline-block">
-              <img src={logo} className="w-28 sm:w-36 h-auto" alt="HealthProvida" />
+              <ResponsiveImage src={logo} className="w-28 sm:w-36 h-auto" alt="HealthProvida" />
             </Link>
           </div>
         </header>
@@ -408,7 +410,7 @@ export default function JoinLabPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between h-14">
             <Link to="/" className="flex-shrink-0">
-              <img src={logo} className="w-28 sm:w-32 h-auto" alt="HealthProvida" />
+              <ResponsiveImage src={logo} className="w-28 sm:w-32 h-auto" alt="HealthProvida" />
             </Link>
             <div className="flex items-center gap-2 text-sm text-gray-500 font-medium">
               <Lock size={14} className="text-gray-400" />

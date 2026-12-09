@@ -7,10 +7,12 @@
  * ──────────────────────────────────────────────────────────────
  */
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { processPayment } from "@/utils/paystack";
 import { supabase } from '@/utils/supabase';
-import { fetchAppointmentSlots, createAppointment as createSupabaseAppointment } from '@/utils/supabaseQueries';
+import { fetchAppointmentSlots } from '@/utils/supabaseQueries';
 
 interface LabTest {
+  clinicId: number;
   id: string;
   name: string;
   price: number;
@@ -182,14 +184,6 @@ function formatTimeDisplay(timeStr) {
   return `${hour}:${minute} ${ampm}`;
 }
 
-function generateBookingRef() {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let ref = 'HP-';
-  for (let i = 0; i < 8; i++) {
-    ref += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return ref;
-}
 
 // ─── Provider ───────────────────────────────────────────────────
 export function BookingProvider({ children }: { children: React.ReactNode }) {
@@ -204,15 +198,14 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     async function loadLabTests() {
       if (!supabase) return;
       const { data } = await supabase
-        .from('lab_test_catalog')
-        .select('id, name, category, hp_price, home_collection, is_active')
-        .eq('is_active', true)
+        .from('bookable_lab_tests')
+        .select('clinic_id, id, name, category, hp_price')
         .order('category')
         .order('name');
       if (data) {
         setLabTests(
           data.map((t: any) => ({
-            id: t.id,
+            id: t.id, clinicId:t.clinic_id,
             name: t.name,
             price: t.hp_price || 0,
             category: t.category,
@@ -311,19 +304,6 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // ── Process payment (mock) ─────────────────────────────────────
-  const processPayment = useCallback(async (amount, bookingDetails) => {
-    // Simulate payment processing delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    // Mock: always succeeds. In production, integrate with Paystack/Flutterwave.
-    return {
-      success: true,
-      transactionId: `TXN-${Date.now()}`,
-      amount,
-      status: PAYMENT_STATES.COMPLETED,
-    };
-  }, []);
-
   // ── Create booking ─────────────────────────────────────────────
   const createBooking = useCallback(async (bookingData) => {
     const {
@@ -360,48 +340,9 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: 'Payment failed. Please try again.' };
     }
 
-    const appointmentId = `appt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const bookingRef = generateBookingRef();
+    const appointmentId = paymentResult.appointmentId;
+    const bookingRef = paymentResult.transactionId;
     let preassessmentAppointmentId: string | null = null;
-
-    // Resolve authenticated patient ID and persist appointment to Supabase
-    const authUser = supabase ? (await supabase.auth.getUser()).data?.user : null;
-    const resolvedPatientId = bookingData.patientId || authUser?.id;
-
-    const noteParts = [`Ref: ${bookingRef}`];
-    if (serviceType) noteParts.push(`Service: ${serviceType}`);
-    if (specialistType) noteParts.push(`Specialist: ${specialistType}`);
-    if (symptoms) noteParts.push(`Symptoms: ${symptoms}`);
-    const appointmentNotes = noteParts.join(' | ');
-
-    if (resolvedPatientId && selectedSlot) {
-      const slotDate = selectedSlot.date || bookingData.appointmentDate;
-      const slotTime = selectedSlot.rawTime || selectedSlot.time;
-      const { error: apptError } = await createSupabaseAppointment(
-        clinicId,
-        resolvedPatientId,
-        slotDate,
-        slotTime,
-        selectedSlot.id,
-        appointmentNotes
-      );
-      if (apptError) {
-        return { success: false, error: apptError.message || 'Failed to save appointment.' };
-      }
-    }
-
-    // Create lab order on diagnostic booking so it is visible on the lab portal
-    if (serviceType === SERVICE_TYPES.LABORATORY && labTestId && supabase) {
-      const labUser = authUser || (await supabase.auth.getUser()).data?.user;
-      if (labUser) {
-        await supabase.from('lab_orders').insert({
-          patient_id: labUser.id,
-          lab_id: null, // will be assigned by admin
-          status: 'new',
-          notes: `Booked via patient portal. Test: ${labTests.find(t => t.id === labTestId)?.name || labTestId}`,
-        });
-      }
-    }
 
     // Create GP preassessment appointment if specialist
     if (requiresPreassessment) {
@@ -409,7 +350,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
       const preassessmentAppt = {
         appointmentId: preassessmentAppointmentId,
         bookingRef: `${bookingRef}-GP`,
-        patientId: patientEmail, // Using email as patient ID for mock
+        patientId: paymentResult.patientId,
         clinicId,
         hospitalName,
         hospitalImage,
@@ -449,7 +390,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     const appointment = {
       appointmentId,
       bookingRef,
-      patientId: patientEmail,
+      patientId: paymentResult.patientId,
       clinicId,
       hospitalName,
       hospitalImage,

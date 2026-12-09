@@ -1,3 +1,4 @@
+import { patientOrigin } from "@/lib/patient-origin";
 /**
  * ProtectedRoute.tsx
  * ──────────────────────────────────────────────────────────────
@@ -61,17 +62,17 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
             </svg>
           </div>
           <h2 className="mb-2 text-xl font-bold text-foreground">
-            Access Denied
+            Provider verification
           </h2>
           <p className="mb-6 text-sm text-muted-foreground">
             This portal is only available to verified healthcare providers.
-            If you believe this is an error, please contact support.
+            Open your application to check its status or respond to a document request.
           </p>
           <button
-            onClick={() => window.location.href = "/"}
+            onClick={() => window.location.href = patientOrigin + "/join-provider"}
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
           >
-            Go to HealthProvida
+            Open provider application
           </button>
         </div>
       </div>

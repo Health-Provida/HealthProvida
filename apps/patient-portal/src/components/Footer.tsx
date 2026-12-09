@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, Phone, Mail, MapPin } from 'lucide-react';
@@ -16,7 +17,7 @@ const Footer = () => {
                 <Heart className="w-5 h-5 text-white" />
               </div>
               <span className="text-xl font-bold">HealthProvida</span> */}
-              <img src={logo}
+              <ResponsiveImage src={logo}
                 style={{ width: "10rem" }} alt='logo' />
             </Link>
             <p className="text-gray-400 text-sm">

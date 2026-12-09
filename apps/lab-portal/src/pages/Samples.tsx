@@ -33,7 +33,7 @@ export default function Samples() {
                 <div>
                   <p className="text-[15px] font-semibold text-foreground">{s.patientName}</p>
                   <p className="text-[12px] text-muted-foreground">
-                    {s.id} ·{" "}
+                    {s.reference} ·{" "}
                     <Link
                       to={`/orders/${s.orderId}`}
                       className="text-brand-blue hover:underline"
@@ -64,8 +64,8 @@ export default function Samples() {
                 <Button
                   className="mt-4 w-full bg-brand-blue hover:bg-brand-blue/90"
                   size="sm"
-                  onClick={() => {
-                    setSampleStatus(s.id, action.status);
+                  onClick={async () => {
+                    try { await setSampleStatus(s.id, action.status); } catch (err) { toast.error(String(err)); return; }
                     pushActivity({
                       title: `${action.label} — ${s.id}`,
                       meta: `${s.orderId} · just now`,

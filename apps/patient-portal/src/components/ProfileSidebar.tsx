@@ -1,3 +1,4 @@
+import { portalUrl } from '@/utils/portalUrl';
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
@@ -158,8 +159,8 @@ export default function ProfileSidebar({ isOpen, onClose }) {
                 <>
                   <div className="mx-6 my-2 border-t border-gray-100" />
                   <nav className="px-3">
-                    <Link
-                      to="/admin"
+                    <a
+                      href={portalUrl('admin')}
                       onClick={onClose}
                       className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-900 hover:bg-slate-50 transition group"
                     >
@@ -168,7 +169,7 @@ export default function ProfileSidebar({ isOpen, onClose }) {
                       </div>
                       <span className="flex-1">Admin Panel</span>
                       <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-gray-500 transition" />
-                    </Link>
+                    </a>
                   </nav>
                 </>
               )}
@@ -178,8 +179,8 @@ export default function ProfileSidebar({ isOpen, onClose }) {
                 <>
                   <div className="mx-6 my-2 border-t border-gray-100" />
                   <nav className="px-3">
-                    <Link
-                      to="/provider/dashboard"
+                    <a
+                      href={portalUrl('provider')}
                       onClick={onClose}
                       className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-gray-900 hover:bg-teal-50 transition group"
                     >
@@ -188,7 +189,7 @@ export default function ProfileSidebar({ isOpen, onClose }) {
                       </div>
                       <span className="flex-1">My Clinic</span>
                       <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-gray-500 transition" />
-                    </Link>
+                    </a>
                   </nav>
                 </>
               )}
@@ -208,9 +209,9 @@ export default function ProfileSidebar({ isOpen, onClose }) {
                           <Stethoscope className="w-5 h-5 text-white" />
                         </div>
                         <div>
-                          <p className="font-bold text-gray-900 text-sm group-hover:text-blue-700 transition">Become a Provider</p>
+                          <p className="font-bold text-gray-900 text-sm group-hover:text-blue-700 transition">Provider application</p>
                           <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                            It's easy to start hosting and earn extra income.
+                            Apply or check your verification status.
                           </p>
                         </div>
                       </div>

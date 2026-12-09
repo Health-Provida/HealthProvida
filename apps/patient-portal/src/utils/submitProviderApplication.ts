@@ -6,6 +6,7 @@
  * the application into the provider_applications table.
  * ──────────────────────────────────────────────────────────────
  */
+import { uploadApplicationFile } from './applicationFiles';
 import { supabase } from './supabase';
 
 // Maps the form's display labels → valid practitioner_type enum values in the DB
@@ -52,42 +53,23 @@ export async function submitProviderApplication(formData) {
   }
 
   try {
-    // Upload facility images if provided
-    const facilityImageUrls: string[] = [];
-    if (Array.isArray(formData.facilityImages) && formData.facilityImages.length > 0) {
-      for (const { file } of formData.facilityImages) {
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}.${fileExt}`;
-        const filePath = `applications/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('provider-uploads')
-          .upload(filePath, file, {
-            cacheControl: '3600',
-            upsert: false,
-          });
-
-        if (uploadError) {
-          console.error('Image upload failed:', uploadError);
-          // Continue without this image — don't block the application
-        } else {
-          const { data: urlData } = supabase.storage
-            .from('provider-uploads')
-            .getPublicUrl(filePath);
-          if (urlData?.publicUrl) {
-            facilityImageUrls.push(urlData.publicUrl);
-          }
-        }
-      }
-    }
-
-    // Get the current user's ID if they're logged in
     const { data: { user } } = await supabase.auth.getUser();
-    const applicantId = user?.id ?? null;
+    if (!user) return { success: false, error: 'Sign in to submit your application.' };
+    const applicantId = user.id;
+    const facilityImageUrls: string[] = [];
+    for (const { file } of formData.facilityImages) {
+      const path = await uploadApplicationFile(file, applicantId, false);
+      facilityImageUrls.push(supabase.storage.from('provider-uploads').getPublicUrl(path).data.publicUrl);
+    }
+    const registrationDocument = formData.registrationFile
+      ? await uploadApplicationFile(formData.registrationFile, applicantId, true)
+      : null;
 
     // Build the application row
     const applicationData = {
       applicant_id: applicantId,
+      registration_number: formData.registrationNumber,
+      registration_document: registrationDocument,
       practitioner_name: formData.practitionerName.trim(),
       practitioner_type: PRACTITIONER_TYPE_MAP[formData.practitionerType] ?? formData.practitionerType,
       email: formData.email.trim().toLowerCase(),
@@ -130,7 +112,7 @@ export async function submitProviderApplication(formData) {
     console.error('Application submission exception:', err);
     return {
       success: false,
-      error: 'An unexpected error occurred. Please try again.'
+      error: err instanceof Error ? err.message : 'Submission failed. Please try again.'
     };
   }
 }

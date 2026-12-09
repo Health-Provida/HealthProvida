@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Link2, Mail, MessageCircle, Facebook, Code2, MoreHorizontal } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
@@ -232,7 +233,7 @@ export default function ShareModal({
           {(subtitle || imageUrl) && (
             <div className="flex items-center gap-3 mb-5">
               {imageUrl && (
-                <img
+                <ResponsiveImage
                   src={imageUrl}
                   alt=""
                   className="w-12 h-12 rounded-lg object-cover flex-shrink-0"

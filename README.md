@@ -1,103 +1,88 @@
 # HealthProvida Monorepo
 
-Nigeria's trusted healthcare platform — a monorepo containing the **Patient Portal** and **Laboratory Partner Portal**.
+HealthProvida connects patients in Nigeria with healthcare providers and diagnostic laboratories. The pnpm workspace contains four React and TypeScript portals built with Vite and coordinated by Turborepo.
 
-## Architecture
+| Portal | Main workflows | Local URL | Production URL |
+| --- | --- | --- | --- |
+| Patient (`apps/patient-portal`) | Clinic discovery, appointment booking and checkout, messaging, lab results, and partner applications | `http://localhost:8080/` | `https://healthprovida.com/` |
+| Provider (`apps/provider-portal`) | Appointments, encounters, patient messaging, and clinic schedules | `http://localhost:5175/provider/` | `https://healthprovida.com/provider/` |
+| Lab (`apps/lab-portal`) | Diagnostic orders, samples, test catalogues, and result publishing | `http://localhost:5174/lab/` | `https://healthprovida.com/lab/` |
+| Super Admin (`apps/super-admin-portal`) | Partner verification and application review, moderation, and audit logs | `http://localhost:5176/admin/` | `https://healthprovida.com/admin/` |
 
-```
-HealthProvida/
-├── apps/
-│   ├── patient-portal/   — Public-facing patient app (React 18, Vite, Tailwind v3, JSX)
-│   └── lab-portal/       — Diagnostic lab partner portal (React 19, Vite, Tailwind v4, TypeScript)
-├── supabase/
-│   └── migrations/       — Database migration SQL files
-├── package.json          — Root workspace config
-├── pnpm-workspace.yaml   — pnpm workspace definition
-├── turbo.json            — Turborepo task configuration
-└── vercel.json           — Deployment routing
-```
+The patient portal uses React 18, React Router 6, and Tailwind CSS 3. The provider, lab, and super-admin portals use React 19, React Router 7, and Tailwind CSS 4. Shared Supabase code and types live in `packages/supabase` and `packages/types`. Database migrations, Edge Functions, and backend tests live in `supabase/`.
 
-## Prerequisites
+## Local development
 
-- [Node.js](https://nodejs.org/) >= 18
-- [pnpm](https://pnpm.io/) >= 9
+Use Node.js 22.12 or newer and pnpm 12.16.1, as pinned in [package.json](package.json). From the repository root, run `pnpm install`.
 
-## Getting Started
+Create a `.env.local` file in each portal directory you want to run. Use the same Supabase project for portals that participate in the same workflow.
 
-```bash
-# Install all dependencies
-pnpm install
-
-# Copy environment variables
-cp .env.example apps/patient-portal/.env
-# Edit apps/patient-portal/.env with your Supabase credentials
-
-# Run both apps in development
-pnpm dev
-
-# Run individual apps
-pnpm dev:patient   # Patient portal at http://localhost:8080
-pnpm dev:lab       # Lab portal at http://localhost:5174/lab/
+```dotenv
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-## Available Commands
+The provider, lab, and super-admin portals also accept `VITE_SUPABASE_ANON_KEY` as a fallback. Set `VITE_GOOGLE_MAPS_API_KEY` in the patient portal to enable Google Maps features. Keep service-role keys and payment or notification secrets in the backend environment.
 
-| Command              | Description                              |
-|----------------------|------------------------------------------|
-| `pnpm dev`           | Start all apps in development mode       |
-| `pnpm dev:patient`   | Start patient portal only                |
-| `pnpm dev:lab`       | Start lab portal only                    |
-| `pnpm build`         | Build all apps for production            |
-| `pnpm build:patient` | Build patient portal only                |
-| `pnpm build:lab`     | Build lab portal only                    |
-| `pnpm lint`          | Lint all apps                            |
-| `pnpm lint:patient`  | Lint patient portal only                 |
-| `pnpm lint:lab`      | Lint lab portal only                     |
-| `pnpm typecheck`     | Run TypeScript checks across workspace   |
+Run `pnpm dev` to start all four portals, or use the individual commands below. Use an account with the appropriate Supabase role to access a partner or admin portal.
 
-## Environment Variables
-
-### Patient Portal (`apps/patient-portal/.env`)
-
-| Variable                       | Description                    |
-|--------------------------------|--------------------------------|
-| `VITE_SUPABASE_URL`           | Supabase project URL           |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase anon/publishable key |
-| `VITE_GOOGLE_MAPS_API_KEY`    | Google Maps API key (optional) |
-
-### Lab Portal (`apps/lab-portal/.env`)
-
-| Variable            | Description                         |
-|---------------------|-------------------------------------|
-| `VITE_API_BASE_URL` | Backend API base URL (if connected) |
-| `VITE_SITE_URL`     | Public site URL for OG tags         |
+| Task | Whole workspace | Individual portal |
+| --- | --- | --- |
+| Development server | `pnpm dev` | `pnpm dev:patient`, `pnpm dev:provider`, `pnpm dev:lab`, `pnpm dev:super-admin` |
+| Production build | `pnpm build` | `pnpm build:patient`, `pnpm build:provider`, `pnpm build:lab`, `pnpm build:super-admin` |
+| Lint | `pnpm lint` | `pnpm lint:patient`, `pnpm lint:provider`, `pnpm lint:lab`, `pnpm lint:super-admin` |
+| Type checking | `pnpm typecheck` | |
+| Build preview | `pnpm preview` | |
 
 ## Deployment
 
-Both apps are configured for shared-domain deployment:
+The repository deploys as one Vercel project. Run `pnpm run build:vercel` to assemble the apps in `dist/`. Path-based rewrites in [vercel.json](vercel.json) serve each portal and its assets under the same domain. The patient app opens at `/`. The HMO holding page is available at `/hmo/` until its app is built. Deploy this configuration to the existing Vercel project to activate the paths.
 
-- **Patient Portal**: `https://healthprovida.com/`
-- **Lab Portal**: `https://healthprovida.com/lab/`
+For Google Maps on staging or production, enable Maps JavaScript, Places, and Directions in the Google Cloud project. Restrict browser keys to the required APIs and the intended website referrers. Use separate keys for staging and production. After rebuilding with the key, check a known clinic pin, map and satellite switching where available, and the emergency directions link.
 
-The patient portal builds to `apps/patient-portal/dist/` and the lab portal builds to `apps/lab-portal/dist/` (with `base: "/lab/"` configured).
+## Supabase staging setup
 
-Vercel routing is configured in `vercel.json` to serve each app under its path prefix.
+Check the target project's schema and migration history against [supabase/migrations](supabase/migrations) before applying changes. The directory contains historical schema and seed scripts alongside dated migrations. On a staging database with the Phase 3 schema, apply checkout, notifications, delivery scheduling, and application approval in order, from `20261203_checkout.sql` through `20261206_application_approval.sql`.
 
-## Supabase
+Deploy `booking-payment`, `paystack-webhook`, `deliver-notices`, `send-email`, and `send-sms` from [supabase/functions](supabase/functions) using [supabase/config.toml](supabase/config.toml). Configure these Edge Function secrets.
 
-Database migration files are preserved in `supabase/migrations/`. These are reference copies of migrations that have already been applied to the production database.
+| Integration | Secrets and setup |
+| --- | --- |
+| Paystack | Set `PAYSTACK_SECRET_KEY` to a test secret on staging. Register `/functions/v1/paystack-webhook` on the Supabase functions host in Paystack. Checkout uses a server-initialized access code. |
+| Termii | Set `TERMII_BASE_URL` to the HTTPS API base assigned to the account. Set `TERMII_SENDER_ID` and `TERMII_API_KEY`. |
+| Resend | Set `RESEND_API_KEY` and `RESEND_FROM` to the API key and verified sender. |
+| Scheduled delivery | The scheduler uses Supabase Cron, pg_net, and Vault. Set the Vault secrets `healthprovida_supabase_url` and `healthprovida_delivery_token`. The latter must match the Edge Function secret `DELIVERY_TOKEN`. |
 
-> **Warning**: Do not blindly re-run these migrations against production. They document the schema evolution and are kept for reference.
+The patient lab catalogue uses `clinic_lab_partners` to connect collection sites to performing laboratories. The migration links existing records with the same owner and organization name. Add any additional partnerships using their database IDs.
 
-## Technology Stack
+Checkout holds a slot for 20 minutes. Verified payments with an expired or released reservation, or an amount or currency mismatch, are marked `review` in `booking_checkouts` for reconciliation. Failed deliveries remain in `notification_outbox`. Inspect unsent rows that have reached eight attempts before retrying. Email retries reuse the Resend idempotency key. An ambiguous SMS provider timeout can result in a duplicate SMS.
 
-| Feature       | Patient Portal        | Lab Portal            |
-|---------------|-----------------------|-----------------------|
-| React         | 18.x                  | 19.x                  |
-| Router        | react-router-dom v6   | react-router-dom v7   |
-| Tailwind CSS  | v3 (PostCSS)          | v4 (Vite plugin)      |
-| Language      | JavaScript (JSX)      | TypeScript (TSX)      |
-| UI Components | Custom + Radix        | shadcn/ui + Radix     |
-| Data Layer    | Supabase (live DB)    | In-memory seed data   |
-| Build Tool    | Vite 8                | Vite 8                |
+## Verification
 
+From the repository root, build the portals and run the public Playwright tests.
+
+```sh
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+The public tests serve the built portals at `http://127.0.0.1:4180` by default. Set `E2E_BROWSER_CHANNEL=msedge` to use installed Microsoft Edge.
+
+Run the Edge Function tests with simulated providers. Run `phase3.sql` and `phase4.sql` from [supabase/tests](supabase/tests) against a disposable database with the migrations applied. Both SQL tests roll back their changes.
+
+```sh
+deno test --no-config --no-lock --node-modules-dir=none --allow-env --allow-read supabase/tests/edge_workflows_test.ts
+```
+
+For the authenticated Playwright tests, set `E2E_BASE_URL` to the shared staging origin, and `E2E_RUN_WORKFLOWS=1`. Use test accounts, Paystack test checkout, and the fixtures below. Recreate the fixtures between runs because the tests change their state.
+
+| Variables | Required values |
+| --- | --- |
+| `E2E_PATIENT_STATE`, `E2E_PROVIDER_STATE`, `E2E_LAB_STATE`, `E2E_ADMIN_STATE` | Playwright storage-state file paths for the four test accounts |
+| `E2E_CLINIC_NAME` | Name of a clinic with an available GP slot |
+| `E2E_PROVIDER_APPOINTMENT` | ID of a confirmed provider appointment |
+| `E2E_CONVERSATION_PATIENT` | Patient name in an existing conversation |
+| `E2E_LAB_ORDER` | Identifier of a new lab order |
+| `E2E_APPLICATION_NAME` | Name on a pending provider application |
+| `E2E_PATIENT_EMAIL`, `E2E_PATIENT_PHONE` | Controlled test destinations |

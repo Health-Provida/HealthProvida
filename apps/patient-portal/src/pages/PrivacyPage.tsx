@@ -7,7 +7,7 @@ const PrivacyPage = () => {
     <>
       <Helmet>
         <title>Privacy Policy | HealthProvida</title>
-        <meta name="description" content="HealthProvida Privacy Policy — how we collect, use, and protect your personal and health data under NDPR." />
+        <meta name="description" content="HealthProvida Privacy Policy — how we collect, use, and protect your personal and health data under Nigerian data protection law." />
       </Helmet>
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-4xl">
@@ -130,7 +130,7 @@ const PrivacyPage = () => {
           </section>
 
           <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-3">5. Your Rights Under NDPR</h2>
+            <h2 className="text-2xl font-semibold text-gray-800 mb-3">5. Your Data Protection Rights</h2>
             <p className="text-gray-700 leading-relaxed mb-3">As a data subject under the Nigeria Data Protection Regulation, you have the right to:</p>
             <ul className="list-disc list-inside text-gray-700 space-y-2 leading-relaxed">
               <li><strong>Access:</strong> Request a copy of all personal data we hold about you.</li>
@@ -141,6 +141,7 @@ const PrivacyPage = () => {
               <li><strong>Withdraw consent:</strong> Withdraw previously given consent at any time.</li>
             </ul>
             <p className="text-gray-700 leading-relaxed mt-3">
+              You may also lodge a complaint with the <a href="https://ndpc.gov.ng/" className="text-blue-700 underline">Nigeria Data Protection Commission</a>.{' '}
               To exercise any of these rights, please contact our Data Protection Officer at{' '}
               <a href="mailto:privacy@healthprovida.com.ng" className="text-blue-600 hover:underline">privacy@healthprovida.com.ng</a>.
               We will respond within 30 days.

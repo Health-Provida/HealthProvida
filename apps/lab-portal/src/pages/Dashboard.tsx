@@ -1,13 +1,15 @@
+import { useAuth } from "@/context/AuthContext";
 import { Link } from "react-router-dom";
 import { ClipboardList, FlaskConical, TestTubes, Wallet, ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { StatusBadge } from "@/components/status-badge";
 import { KpiCard, PageHeader, Surface } from "@/components/ui-kit";
 import { Button } from "@/components/ui/button";
-import { formatNaira, orderStatusLabel, orderTotal, LAB_NAME } from "@/lib/lab-data";
+import { formatNaira, orderStatusLabel, orderTotal } from "@/lib/lab-data";
 import { useLab } from "@/lib/lab-store";
 
 export default function Dashboard() {
+  const { currentLab } = useAuth();
   const { orders, samples, results, activity } = useLab();
 
   const newOrders = orders.filter((o) => o.status === "new").length;
@@ -23,7 +25,7 @@ export default function Dashboard() {
     <AppShell>
       <PageHeader
         title="Today's laboratory activity"
-        subtitle={`${LAB_NAME} · Friday, 21 August 2026`}
+        subtitle={`${currentLab?.name} · ${new Date().toLocaleDateString("en-NG")}`}
         actions={
           <Button asChild className="bg-brand-blue hover:bg-brand-blue/90">
             <Link to="/orders">View all orders</Link>
@@ -55,7 +57,7 @@ export default function Dashboard() {
           tone="green"
         />
         <KpiCard
-          label="Revenue (this week)"
+          label="Completed order value"
           value={formatNaira(revenue)}
           hint="Delivered & completed orders"
           icon={Wallet}

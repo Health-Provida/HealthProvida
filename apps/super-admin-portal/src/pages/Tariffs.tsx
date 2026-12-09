@@ -33,7 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { NGN, tariffs as seedTariffs } from "@/lib/mock-data";
+import { NGN } from "@/lib/utils";
 import { fetchTariffs, upsertTariff } from "@/lib/supabase-queries";
 import type { Region, Tariff, TariffCategory, TariffStatus } from "@/lib/types";
 
@@ -51,7 +51,6 @@ const STATUSES: TariffStatus[] = ["Active", "Draft", "Under Review", "Retired"];
 
 export default function Tariffs() {
   const queryClient = useQueryClient();
-  const [localRows, setLocalRows] = useState<Tariff[] | null>(null);
   const [category, setCategory] = useState<string>(ALL);
   const [region, setRegion] = useState<string>(ALL);
   const [query, setQuery] = useState("");
@@ -63,8 +62,7 @@ export default function Tariffs() {
     queryFn: fetchTariffs,
   });
 
-  const baseRows = data && data.length > 0 ? data : seedTariffs;
-  const rows = localRows ?? baseRows;
+  const rows = data ?? [];
 
   const regions = useMemo(
     () => [ALL, ...Array.from(new Set(rows.map((t) => t.region))).sort()],
@@ -82,17 +80,7 @@ export default function Tariffs() {
 
   const saveMutation = useMutation({
     mutationFn: (tariff: Tariff) => upsertTariff(tariff),
-    onSuccess: (saved, submitted) => {
-      if (!saved) {
-        // Local fallback update when Supabase is unavailable or unseeded
-        setLocalRows((prev) => {
-          const current = prev ?? baseRows;
-          const exists = current.some((t) => t.id === submitted.id);
-          return exists
-            ? current.map((t) => (t.id === submitted.id ? submitted : t))
-            : [submitted, ...current];
-        });
-      }
+    onSuccess: (_saved, submitted) => {
       void queryClient.invalidateQueries({ queryKey: ["tariffs"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboardStats"] });
       setOpen(false);
@@ -105,7 +93,7 @@ export default function Tariffs() {
 
   const startNew = () => {
     setEditing({
-      id: `TRF-${String(rows.length + 1).padStart(3, "0")}`,
+      id: crypto.randomUUID(),
       service: "",
       code: "",
       category: "Consultation",

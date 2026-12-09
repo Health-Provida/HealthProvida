@@ -12,6 +12,7 @@ import type { LabResult, ResultRow } from "./lab-data";
 
 interface PdfOptions {
   labName: string;
+  logo?: Uint8Array;
   labAddress?: string;
   labPhone?: string;
   scientistName?: string;
@@ -29,7 +30,8 @@ function drawHeader(doc: jsPDF, options: PdfOptions, y: number): number {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
-  doc.text(options.labName, MARGIN, 14);
+  if (options.logo) doc.addImage(options.logo, "PNG", 5, 4, 12, 12);
+  doc.text(options.labName, MARGIN, 14, { maxWidth: 110 });
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
@@ -49,11 +51,7 @@ function drawHeader(doc: jsPDF, options: PdfOptions, y: number): number {
   return y + 38;
 }
 
-function drawPatientInfo(
-  doc: jsPDF,
-  result: LabResult,
-  y: number,
-): number {
+function drawPatientInfo(doc: jsPDF, result: LabResult, y: number): number {
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.text("Patient Information", MARGIN, y);
@@ -99,11 +97,7 @@ function drawPatientInfo(
   return y + 4;
 }
 
-function drawResultsTable(
-  doc: jsPDF,
-  rows: ResultRow[],
-  y: number,
-): number {
+function drawResultsTable(doc: jsPDF, rows: ResultRow[], y: number): number {
   doc.setFontSize(10);
   doc.setFont("helvetica", "bold");
   doc.text("Test Results", MARGIN, y);
@@ -129,12 +123,16 @@ function drawResultsTable(
   doc.setFontSize(9);
 
   for (const row of rows) {
+    if (y > 267) {
+      doc.addPage();
+      y = MARGIN;
+    }
     doc.text(row.analyte, colX[0], y);
     doc.text(row.value, colX[1], y);
     doc.text(row.range, colX[2], y);
 
     // Flag with color
-    if (row.flag === "High") {
+    if (row.flag === "High" || row.flag === "Critical") {
       doc.setTextColor(220, 38, 38); // red
     } else if (row.flag === "Low") {
       doc.setTextColor(234, 179, 8); // amber
@@ -152,44 +150,38 @@ function drawResultsTable(
   return y + 4;
 }
 
-function drawSummary(
-  doc: jsPDF,
-  result: LabResult,
-  y: number,
-): number {
-  if (!result.summary && !result.comment) return y;
-
-  doc.setDrawColor(200, 200, 200);
-  doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
-  y += 6;
-
-  if (result.summary) {
-    doc.setFontSize(9);
+function drawSummary(doc: jsPDF, result: LabResult, y: number): number {
+  for (const [label, text] of [
+    ["Summary", result.summary],
+    ["Interpretation", result.comment],
+  ]) {
+    if (!text) continue;
+    if (y > 255) {
+      doc.addPage();
+      y = MARGIN;
+    }
     doc.setFont("helvetica", "bold");
-    doc.text("Summary:", MARGIN, y);
+    doc.text(label, MARGIN, y);
     doc.setFont("helvetica", "normal");
-    doc.text(result.summary, MARGIN + 20, y);
     y += 6;
+    for (const line of doc.splitTextToSize(text, PAGE_WIDTH - 2 * MARGIN)) {
+      if (y > 267) {
+        doc.addPage();
+        y = MARGIN;
+      }
+      doc.text(line, MARGIN, y);
+      y += 5;
+    }
+    y += 4;
   }
-
-  if (result.comment) {
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.text("Comment:", MARGIN, y);
-    doc.setFont("helvetica", "normal");
-    const lines = doc.splitTextToSize(result.comment, PAGE_WIDTH - 2 * MARGIN - 22);
-    doc.text(lines, MARGIN + 20, y);
-    y += lines.length * 4.5 + 4;
-  }
-
   return y;
 }
 
-function drawFooter(
-  doc: jsPDF,
-  options: PdfOptions,
-  y: number,
-): void {
+function drawFooter(doc: jsPDF, options: PdfOptions, y: number): void {
+  if (y > 235) {
+    doc.addPage();
+    y = MARGIN;
+  }
   y += 6;
   doc.setDrawColor(200, 200, 200);
   doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
@@ -220,21 +212,18 @@ function drawFooter(
   );
 
   // Page number
-  doc.text(
-    `Page 1 of 1`,
-    PAGE_WIDTH - MARGIN,
-    290,
-    { align: "right" },
-  );
+  for (let page = 1; page <= doc.getNumberOfPages(); page++) {
+    doc.setPage(page);
+    doc.text(`Page ${page} of ${doc.getNumberOfPages()}`, PAGE_WIDTH - MARGIN, 290, {
+      align: "right",
+    });
+  }
 }
 
 /**
  * Generate a lab result PDF and return it as a Blob.
  */
-export function generateLabResultPdf(
-  result: LabResult,
-  options: PdfOptions,
-): Blob {
+export function generateLabResultPdf(result: LabResult, options: PdfOptions): Blob {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
 
   let y = 0;
@@ -250,10 +239,7 @@ export function generateLabResultPdf(
 /**
  * Generate and trigger download of a lab result PDF.
  */
-export function downloadLabResultPdf(
-  result: LabResult,
-  options: PdfOptions,
-): void {
+export function downloadLabResultPdf(result: LabResult, options: PdfOptions): void {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
 
   let y = 0;

@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Helmet } from 'react-helmet';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -97,7 +98,7 @@ function SearchResultCard({ clinic }) {
       <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
         {/* Image */}
         <div className="w-full md:w-64 h-48 md:h-40 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-blue-100 to-green-100">
-          <img
+          <ResponsiveImage
             className="w-full h-full object-cover"
             alt={`${clinic.practitioner_name} medical facility`}
             src={clinic.image_src}
@@ -548,6 +549,12 @@ export default function SearchPage() {
           name="description"
           content="Search and filter healthcare providers by HMO, specialty, rating, and more on HealthProvida."
         />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content={searchQuery
+            ? `"${searchQuery}" — Search Clinics | HealthProvida`
+            : 'Search Clinics | HealthProvida'} />
+        <meta property="og:description" content="Search and filter healthcare providers by HMO, specialty, rating, and more on HealthProvida." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <div className="min-h-screen bg-gray-50/70">

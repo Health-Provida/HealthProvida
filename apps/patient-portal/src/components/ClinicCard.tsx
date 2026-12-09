@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Star, MapPin, Phone, Clock, Heart } from 'lucide-react';
@@ -11,7 +12,7 @@ const ClinicCard = ({ clinic }) => {
       className="bg-white rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-md transition-all duration-300 p-3.5 sm:p-4 md:p-5 cursor-pointer border border-gray-100 flex flex-row gap-3.5 sm:gap-5 md:gap-6 items-center"
     >
       <div className="relative w-32 h-32 sm:w-44 sm:h-44 md:w-52 md:h-52 lg:w-56 lg:h-56 aspect-square rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden flex-shrink-0 bg-gradient-to-br from-blue-100 to-green-100">
-        <img
+        <ResponsiveImage
           className="w-full h-full object-cover"
           alt={`${clinic.practitioner_name} medical facility`}
           src={`${clinic.image_src}`}

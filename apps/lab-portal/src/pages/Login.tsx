@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
-import { LAB_NAME } from "@/lib/lab-data";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,7 +23,7 @@ export default function Login() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({ email });
+    const { error } = await supabase.auth.signInWithOtp({ email, options:{shouldCreateUser:false} });
     setLoading(false);
     if (error) {
       toast.error(error.message);
@@ -59,7 +58,7 @@ export default function Login() {
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
             <Microscope className="h-6 w-6 text-primary" />
           </div>
-          <CardTitle className="text-2xl">{LAB_NAME}</CardTitle>
+          <CardTitle className="text-2xl">Laboratory sign in</CardTitle>
           <CardDescription>
             {step === "email"
               ? "Sign in with your staff email to continue"

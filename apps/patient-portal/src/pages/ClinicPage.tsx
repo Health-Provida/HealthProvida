@@ -1,3 +1,5 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
+import { Helmet } from "react-helmet";
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Star, MapPin, Phone, Heart, ArrowLeft, Calendar, Shield, Stethoscope, LayoutGrid, MessageSquare, ThumbsUp, X, Search, PenLine, Navigation, Clock, CheckCircle2, Sparkles, Quote, Award, MessageCircle, Copy, Check, ExternalLink } from 'lucide-react';
@@ -718,6 +720,14 @@ export default function ClinicPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 md:pb-16">
+      <Helmet>
+        <title>{clinic.practitioner_name} | HealthProvida</title>
+        <meta name="description" content={[clinic.practice_type,clinic.address].filter(Boolean).join(" · ")} />
+        <meta property="og:title" content={clinic.practitioner_name} />
+        <meta property="og:description" content={[clinic.practice_type,clinic.address].filter(Boolean).join(" · ")} />
+        <meta property="og:type" content="website" /><meta property="og:url" content={window.location.href.split("?")[0]} />
+        <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@type":"MedicalBusiness",name:clinic.practitioner_name,address:clinic.address,telephone:clinic.phone,url:window.location.origin + window.location.pathname}).replace(/</g,"\\u003c")}</script>
+      </Helmet>
       {/* Mobile Top Navigation - Overlaid on image */}
       <div className="md:hidden absolute top-0 left-0 right-0 z-20 flex justify-between items-center p-4">
         <button
@@ -754,7 +764,7 @@ export default function ClinicPage() {
               className="w-full h-full flex-shrink-0 snap-center relative cursor-pointer"
               onClick={() => navigate(`${getClinicUrl(clinic)}/photos`)}
             >
-              <img
+              <ResponsiveImage
                 src={img}
                 alt={`${clinic.practitioner_name} gallery ${idx + 1}`}
                 className="w-full h-full object-cover"
@@ -913,7 +923,7 @@ export default function ClinicPage() {
                 className="col-span-2 row-span-2 h-full relative cursor-pointer overflow-hidden"
                 onClick={() => navigate(`${getClinicUrl(clinic)}/photos`)}
               >
-                <img
+                <ResponsiveImage
                   src={gallery[0]}
                   alt={`${clinic.practitioner_name} main`}
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
@@ -929,7 +939,7 @@ export default function ClinicPage() {
                 className="col-span-1 row-span-1 h-full relative cursor-pointer overflow-hidden"
                 onClick={() => navigate(`${getClinicUrl(clinic)}/photos`)}
               >
-                <img
+                <ResponsiveImage
                   src={gallery[1]}
                   alt="Ward 1"
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
@@ -942,7 +952,7 @@ export default function ClinicPage() {
                 className="col-span-1 row-span-1 h-full relative cursor-pointer overflow-hidden"
                 onClick={() => navigate(`${getClinicUrl(clinic)}/photos`)}
               >
-                <img
+                <ResponsiveImage
                   src={gallery[2]}
                   alt="Ward 2"
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
@@ -955,7 +965,7 @@ export default function ClinicPage() {
                 className="col-span-1 row-span-1 h-full relative cursor-pointer overflow-hidden"
                 onClick={() => navigate(`${getClinicUrl(clinic)}/photos`)}
               >
-                <img
+                <ResponsiveImage
                   src={gallery[3]}
                   alt="Ward 3"
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
@@ -968,7 +978,7 @@ export default function ClinicPage() {
                 className="col-span-1 row-span-1 h-full relative cursor-pointer overflow-hidden"
                 onClick={() => navigate(`${getClinicUrl(clinic)}/photos`)}
               >
-                <img
+                <ResponsiveImage
                   src={gallery[4]}
                   alt="Ward 4"
                   className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"

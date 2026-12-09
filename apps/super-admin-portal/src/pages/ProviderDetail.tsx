@@ -11,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { providers as mockProviders } from "@/lib/mock-data";
 import {
   fetchProviderById,
   updateProviderStatus,
@@ -32,8 +31,6 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default function ProviderDetail() {
   const { providerId } = useParams<{ providerId: string }>();
   const queryClient = useQueryClient();
-  const [localPatch, setLocalPatch] = useState<Partial<Provider>>({});
-  const [photoStatuses, setPhotoStatuses] = useState<Record<string, PhotoStatus>>({});
 
   const { data, isLoading } = useQuery({
     queryKey: ["provider", providerId],
@@ -41,12 +38,7 @@ export default function ProviderDetail() {
     enabled: !!providerId,
   });
 
-  const baseProvider =
-    data ?? mockProviders.find((p) => p.id === providerId) ?? null;
-
-  const provider: Provider | null = baseProvider
-    ? { ...baseProvider, ...localPatch }
-    : null;
+  const provider = data ?? null;
 
   const invalidateProviderQueries = () => {
     void queryClient.invalidateQueries({ queryKey: ["provider", providerId] });
@@ -64,10 +56,6 @@ export default function ProviderDetail() {
       verification: VerificationStatus;
     }) => updateProviderVerification(id, verification),
     onSuccess: (updated, vars) => {
-      setLocalPatch((prev) => ({
-        ...prev,
-        verification: updated?.verification ?? vars.verification,
-      }));
       invalidateProviderQueries();
       toast.success(`${provider?.name ?? "Provider"} marked as ${vars.verification}`);
     },
@@ -82,10 +70,6 @@ export default function ProviderDetail() {
     mutationFn: ({ id, status }: { id: string; status: ProviderStatus }) =>
       updateProviderStatus(id, status),
     onSuccess: (updated, vars) => {
-      setLocalPatch((prev) => ({
-        ...prev,
-        status: updated?.status ?? vars.status,
-      }));
       invalidateProviderQueries();
       toast.success(`${provider?.name ?? "Provider"} status set to ${vars.status}`);
     },
@@ -100,10 +84,6 @@ export default function ProviderDetail() {
     mutationFn: ({ id, visibility }: { id: string; visibility: Visibility }) =>
       updateProviderVisibility(id, visibility),
     onSuccess: (updated, vars) => {
-      setLocalPatch((prev) => ({
-        ...prev,
-        visibility: updated?.visibility ?? vars.visibility,
-      }));
       invalidateProviderQueries();
       toast.success(
         vars.visibility === "Hidden"
@@ -307,7 +287,7 @@ export default function ProviderDetail() {
                   </p>
                 ) : (
                   provider.photos.map((photo) => {
-                    const currentPhotoStatus = photoStatuses[photo.id] ?? photo.status;
+                    const currentPhotoStatus = photo.status;
                     return (
                       <div
                         key={photo.id}
@@ -322,28 +302,8 @@ export default function ProviderDetail() {
                         </div>
                         <div className="flex items-center gap-2">
                           <StatusBadge status={currentPhotoStatus} />
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Approve ${photo.label}`}
-                            onClick={() => {
-                              setPhotoStatuses((prev) => ({ ...prev, [photo.id]: "Approved" }));
-                              toast.success(`${photo.label} approved`);
-                            }}
-                          >
-                            <Check className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Reject ${photo.label}`}
-                            onClick={() => {
-                              setPhotoStatuses((prev) => ({ ...prev, [photo.id]: "Rejected" }));
-                              toast.error(`${photo.label} rejected — retake requested`);
-                            }}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
+                          <Link to="/photo-moderation">Review facility photos</Link>
+
                         </div>
                       </div>
                     );
@@ -423,7 +383,7 @@ export default function ProviderDetail() {
               <CardTitle className="text-sm">Quality audit</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Field label="Audit score" value={`${provider.auditScore} / 100`} />
+              <Field label="Audit score" value={provider.lastAuditedAt ? `${provider.auditScore} / 100` : "Awaiting audit"} />
               <Field label="Last audited" value={provider.lastAuditedAt || "—"} />
               <Field label="HMO networks" value={provider.hmoNetworks} />
             </CardContent>

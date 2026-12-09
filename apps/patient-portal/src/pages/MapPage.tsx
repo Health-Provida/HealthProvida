@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -64,7 +65,7 @@ function ClinicListCard({ clinic, isActive, isHovered, onHover, onLeave, onClick
       <div className="flex gap-3">
         {/* Image */}
         <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-blue-100 to-green-100">
-          <img
+          <ResponsiveImage
             src={clinic.image_src}
             alt={clinic.practitioner_name}
             className="w-full h-full object-cover"
@@ -120,43 +121,47 @@ function ClinicListCard({ clinic, isActive, isHovered, onHover, onLeave, onClick
 // ══════════════════════════════════════════════════════════════
 // MAP INFO WINDOW CONTENT (HTML string for Google Maps InfoWindow)
 // ══════════════════════════════════════════════════════════════
+function escapeInfoText(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 function buildInfoWindowContent(clinic, distanceText) {
   return `
     <div style="font-family: 'Inter', sans-serif; max-width: 280px; padding: 0;">
       <div style="position: relative; height: 120px; overflow: hidden; border-radius: 8px 8px 0 0;">
-        <img src="${clinic.image_src}" alt="${clinic.practitioner_name}" 
+        <img loading="lazy" src="${escapeInfoText(clinic.image_src)}" alt="${escapeInfoText(clinic.practitioner_name)}"
           style="width: 100%; height: 100%; object-fit: cover;" />
         <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.5), transparent);"></div>
         <div style="position: absolute; bottom: 8px; left: 10px; display: flex; align-items: center; gap: 4px;">
           <span style="color: #facc15; font-size: 14px;">★</span>
-          <span style="color: white; font-size: 13px; font-weight: 700;">${clinic.rating}</span>
-          <span style="color: rgba(255,255,255,0.8); font-size: 11px;">(${clinic.number_of_reviews})</span>
+          <span style="color: white; font-size: 13px; font-weight: 700;">${escapeInfoText(clinic.rating)}</span>
+          <span style="color: rgba(255,255,255,0.8); font-size: 11px;">(${escapeInfoText(clinic.number_of_reviews)})</span>
         </div>
       </div>
       <div style="padding: 12px 14px;">
         <h3 style="margin: 0 0 2px; font-size: 15px; font-weight: 700; color: #111827; line-height: 1.3;">
-          ${clinic.practitioner_name}
+          ${escapeInfoText(clinic.practitioner_name)}
         </h3>
         <p style="margin: 0 0 8px; font-size: 12px; color: #2563eb; font-weight: 500;">
-          ${clinic.practice_type}
+          ${escapeInfoText(clinic.practice_type)}
         </p>
         <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px;">
           <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7280;">
             <span style="flex-shrink: 0;">📍</span>
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${clinic.address}</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeInfoText(clinic.address)}</span>
           </div>
           <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7280;">
             <span style="flex-shrink: 0;">📞</span>
-            <span>${clinic.phone}</span>
+            <span>${escapeInfoText(clinic.phone)}</span>
           </div>
           ${distanceText ? `
           <div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #6b7280;">
             <span style="flex-shrink: 0;">📏</span>
-            <span>${distanceText} away</span>
+            <span>${escapeInfoText(distanceText)} away</span>
           </div>
           ` : ''}
         </div>
-        <a href="${clinic.slug ? `/clinic/${clinic.slug}` : `/clinic/${clinic.id}`}" target="_blank" rel="noopener noreferrer"
+        <a href="${`/clinic/${encodeURIComponent(clinic.slug || clinic.id)}`}" target="_blank" rel="noopener noreferrer"
           style="display: block; text-align: center; background: linear-gradient(to right, #2563eb, #16a34a); color: white; 
                  text-decoration: none; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; 
                  transition: opacity 0.2s;"

@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React from 'react';
 import { Helmet } from 'react-helmet';
 import { motion } from 'framer-motion';
@@ -5,7 +6,7 @@ import { Zap, Users, Target, ShieldCheck, HeartPulse, Briefcase, Hotel as Hospit
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
-import about from "../components/ui/about.jpg"
+import about from "../components/ui/about.webp"
 
 
 const FeatureCard = ({ icon, title, description, delay }) => (
@@ -69,6 +70,10 @@ const AboutPage = () => {
       <Helmet>
         <title>About HealthProvida | Revolutionizing Healthcare Access</title>
         <meta name="description" content="Learn about HealthProvida's mission to streamline healthcare provider network management and simplify access for insurers, employers, providers, and patients in Sub-Saharan Africa." />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content="About HealthProvida | Revolutionizing Healthcare Access" />
+        <meta property="og:description" content="Learn about HealthProvida's mission to streamline healthcare provider network management and simplify access for insurers, employers, providers, and patients in Sub-Saharan Africa." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <div className="overflow-x-hidden">
@@ -120,7 +125,7 @@ const AboutPage = () => {
                 transition={{ duration: 0.7 }}
                 className="relative h-80"
               >
-                <img className="absolute w-full h-full object-cover rounded-xl shadow-2xl" alt="Doctor consulting with a patient in a modern clinic" src={about} />
+                <ResponsiveImage className="absolute w-full h-full object-cover rounded-xl shadow-2xl" alt="Doctor consulting with a patient in a modern clinic" src={about} />
               </motion.div>
             </div>
           </div>

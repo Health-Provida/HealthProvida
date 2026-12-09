@@ -1,13 +1,14 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React from 'react';
 import { Helmet } from 'react-helmet';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ShieldCheck, Briefcase, Hotel as Hospital, UserCheck, CalendarDays, BarChart2, Search, UserCircle, Smartphone, LayoutDashboard, Building2, ArrowRight } from 'lucide-react';
-import insurer from '../components/ui/insurer.jpg';
-import employer from '../components/ui/employer.jpg';
-import provider from "../components/ui/provider.jpg"
-import patient from "../components/ui/patient.jpg"
+import insurer from '../components/ui/insurer.webp';
+import employer from '../components/ui/employer.webp';
+import provider from "../components/ui/provider.webp"
+import patient from "../components/ui/patient.webp"
 import { useNavigate } from 'react-router-dom';
 
 const ServiceCard = ({ icon, title, description, delay }) => (
@@ -36,7 +37,7 @@ const AudienceSection = ({ icon, title, description, features, imageSrc, imageAl
         transition={{ duration: 0.7 }}
         className={`relative h-96 rounded-xl overflow-hidden shadow-2xl ${reverse ? 'md:col-start-2' : ''}`}
       >
-        <img className="absolute w-full h-full object-cover" alt={imageAlt} src={imageSrc} />
+        <ResponsiveImage className="absolute w-full h-full object-cover" alt={imageAlt} src={imageSrc} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
       </motion.div>
       <motion.div
@@ -81,6 +82,10 @@ const ServicesPage = () => {
       <Helmet>
         <title>Our Services | HealthProvida</title>
         <meta name="description" content="Explore the services offered by HealthProvida, including our real-time provider directory, appointment scheduling, patient portal, and analytics dashboard for all healthcare stakeholders." />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content="Our Services | HealthProvida" />
+        <meta property="og:description" content="Explore the services offered by HealthProvida, including our real-time provider directory, appointment scheduling, patient portal, and analytics dashboard for all healthcare stakeholders." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <div className="overflow-x-hidden">

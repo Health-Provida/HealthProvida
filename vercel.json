@@ -1,23 +1,50 @@
 {
   "buildCommand": "pnpm run build:vercel",
   "installCommand": "pnpm install",
-  "outputDirectory": "apps/patient-portal/dist",
+  "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/admin/:path*",
-      "destination": "/admin/index.html"
+      "source": "/provider/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
+      "destination": "/_portals/provider/:asset"
     },
     {
       "source": "/provider/:path*",
-      "destination": "/provider/index.html"
+      "destination": "/_portals/provider/index.html"
+    },
+    {
+      "source": "/lab/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
+      "destination": "/_portals/lab/:asset"
     },
     {
       "source": "/lab/:path*",
-      "destination": "/lab/index.html"
+      "destination": "/_portals/lab/index.html"
     },
     {
-      "source": "/((?!admin/|provider/|lab/).*)",
-      "destination": "/index.html"
+      "source": "/admin/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
+      "destination": "/_portals/admin/:asset"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/_portals/admin/index.html"
+    },
+    {
+      "source": "/hmo/:path*",
+      "destination": "/_portals/hmo/index.html"
+    },
+    {
+      "source": "/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
+      "destination": "/_portals/patient/:asset"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/_portals/patient/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/provider/dashboard",
+      "destination": "/provider",
+      "permanent": false
     }
   ]
 }

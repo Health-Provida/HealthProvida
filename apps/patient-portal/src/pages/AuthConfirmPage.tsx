@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -95,7 +96,7 @@ export default function AuthConfirmPage() {
       <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 via-blue-50 to-teal-50">
         <div className="px-6 py-5">
           <Link to="/">
-            <img src={logo} alt="HealthProvida" style={{ width: '9rem' }} />
+            <ResponsiveImage src={logo} alt="HealthProvida" style={{ width: '9rem' }} />
           </Link>
         </div>
         <div className="flex-1 flex items-center justify-center px-4 pb-16">
@@ -146,7 +147,7 @@ export default function AuthConfirmPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 via-blue-50 to-teal-50">
       <div className="px-6 py-5">
         <Link to="/">
-          <img src={logo} alt="HealthProvida" style={{ width: '9rem' }} />
+          <ResponsiveImage src={logo} alt="HealthProvida" style={{ width: '9rem' }} />
         </Link>
       </div>
       <div className="flex-1 flex items-center justify-center px-4 pb-16">

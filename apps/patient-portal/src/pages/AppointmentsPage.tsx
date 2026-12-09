@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * AppointmentsPage.jsx
  * ──────────────────────────────────────────────────────────────
@@ -104,7 +105,7 @@ function AppointmentCard({
         <div className="flex items-start gap-4">
           {/* Clinic image */}
           <div className="w-16 h-16 rounded-xl overflow-hidden bg-gradient-to-br from-gray-100 to-gray-50 flex-shrink-0 ring-1 ring-gray-100">
-            <img
+            <ResponsiveImage
               src={appointment.clinicImage}
               alt={appointment.clinicName}
               className="w-full h-full object-cover group-hover:scale-105 transition duration-500"

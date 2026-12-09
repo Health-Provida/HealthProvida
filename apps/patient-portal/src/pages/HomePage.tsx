@@ -11,6 +11,10 @@ const HomePage = () => {
       <Helmet>
         <title>HealthProvida - Find Quality Clinics Near You</title>
         <meta name="description" content="Discover and book appointments at the best medical clinics in your area. Compare ratings, services, and availability with HealthProvida." />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content="HealthProvida - Find Quality Clinics Near You" />
+        <meta property="og:description" content="Discover and book appointments at the best medical clinics in your area. Compare ratings, services, and availability with HealthProvida." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
       <Hero />
       {/* <SearchSection /> */}

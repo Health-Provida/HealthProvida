@@ -53,14 +53,13 @@ interface ContactMessage {
 }
 
 async function fetchContactMessages(): Promise<ContactMessage[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("contact_messages")
-    .select("*")
+    .select("*,name:sender_name,email:sender_email")
     .order("created_at", { ascending: false });
   if (error) {
-    console.error("fetchContactMessages:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return data ?? [];
 }
@@ -69,10 +68,10 @@ async function updateContactMessage(
   id: string,
   patch: { status?: string; admin_reply?: string },
 ) {
-  if (!supabase) return null;
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("contact_messages")
-    .update({ ...patch, updated_at: new Date().toISOString() })
+    .update({ ...patch, is_read:true, updated_at: new Date().toISOString() })
     .eq("id", id)
     .select()
     .single();
@@ -287,6 +286,9 @@ export default function ContactMessages() {
               <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
               Mark read
             </Button>
+            {selectedMsg && <Button asChild variant="outline" disabled={!reply.trim()}>
+              <a href={`mailto:${encodeURIComponent(selectedMsg.email)}?subject=${encodeURIComponent("Re: " + selectedMsg.subject)}&body=${encodeURIComponent(reply)}`}>Open email draft</a>
+            </Button>}
             <Button
               size="sm"
               onClick={() => {
@@ -300,7 +302,7 @@ export default function ContactMessages() {
               disabled={mutation.isPending || !reply.trim()}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
-              Send reply
+              Record reply
             </Button>
           </DialogFooter>
         </DialogContent>

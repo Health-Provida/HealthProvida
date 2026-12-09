@@ -18,16 +18,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  NGN,
-  bookingsSeries as mockBookingsSeries,
-  ecosystemEvents as mockEcosystemEvents,
-  encounters as mockEncounters,
-  kpis as mockKpis,
-  latencySeries as mockLatencySeries,
-  providers as mockProviders,
-  tariffs as mockTariffs,
-} from "@/lib/mock-data";
+import { NGN } from "@/lib/utils";
 import {
   fetchAdminActions,
   fetchBookingsSeries,
@@ -121,38 +112,31 @@ export default function Dashboard() {
     actionsQuery.isLoading;
 
   const liveProviders = providersQuery.data ?? [];
-  const providers = liveProviders.length > 0 ? liveProviders : mockProviders;
+  const providers = liveProviders;
 
   const liveEncounters = encountersQuery.data ?? [];
-  const encounters = liveEncounters.length > 0 ? liveEncounters : mockEncounters;
+  const encounters = liveEncounters;
 
   const liveTariffs = tariffsQuery.data ?? [];
-  const tariffs = liveTariffs.length > 0 ? liveTariffs : mockTariffs;
+  const tariffs = liveTariffs;
 
   const bookingsSeries =
     bookingsSeriesQuery.data && bookingsSeriesQuery.data.length > 0
       ? bookingsSeriesQuery.data
-      : mockBookingsSeries;
+      : [];
 
   const latencySeries =
     latencySeriesQuery.data && latencySeriesQuery.data.length > 0
       ? latencySeriesQuery.data
-      : mockLatencySeries;
+      : [];
 
   const ecosystemEvents =
     actionsQuery.data && actionsQuery.data.length > 0
       ? actionsToEvents(actionsQuery.data)
-      : mockEcosystemEvents;
+      : [];
 
   const stats = statsQuery.data;
-  const hasLiveStats =
-    !!stats &&
-    (stats.total_providers > 0 ||
-      stats.active_providers > 0 ||
-      stats.total_bookings_today > 0 ||
-      stats.total_encounters_today > 0 ||
-      stats.platform_revenue_mtd > 0 ||
-      liveProviders.length > 0);
+  const hasLiveStats = !!stats;
 
   const pendingVerification = providers.filter(
     (p) =>
@@ -170,49 +154,42 @@ export default function Dashboard() {
     ? [
         {
           id: "bookings",
-          label: "Active Bookings",
+          label: "Bookings today",
           value: stats.total_bookings_today.toLocaleString(),
-          change: 8.4,
-          description: `Across ${stats.active_providers || verifiedProvidersCount} active facilities`,
+          description: `Across ${stats.active_providers} active facilities`,
         },
         {
           id: "encounters",
-          label: "Live Hospital Encounters",
-          value: (stats.total_encounters_today || liveEncounters.length).toLocaleString(),
-          change: 4.1,
-          description: "Checked-in patients right now",
+          label: "Encounters today",
+          value: (stats.total_encounters_today).toLocaleString(),
+          description: "Patients checked in today",
         },
         {
           id: "verified",
           label: "Verified Providers",
-          value: (verifiedProvidersCount || stats.active_providers).toLocaleString(),
-          change: 2.7,
+          value: (verifiedProvidersCount).toLocaleString(),
           description: `${stats.total_providers || providers.length} total registered`,
         },
         {
           id: "pending",
           label: "Pending Verifications",
           value: (stats.pending_verification || pendingVerification.length).toLocaleString(),
-          change: -12.5,
           description: "Awaiting governance decision",
         },
         {
           id: "latency",
           label: "Authorization Latency",
           value: `${stats.avg_hmo_latency_mins}m`,
-          change: -18.3,
-          description: "Median across connected HMOs",
+          description: "Average across connected HMOs",
         },
         {
           id: "revenue",
           label: "Platform Revenue (MTD)",
           value: NGN(stats.platform_revenue_mtd, true),
-          change: 9.8,
           description: "Commission, SaaS and placements",
         },
-        ...mockKpis.filter((k) => k.id === "auth" || k.id === "gtv"),
       ]
-    : mockKpis;
+    : [];
 
   if (isLoading) {
     return (

@@ -3,7 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, labId, signOut, loading } = useAuth();
 
   if (loading) {
     return (
@@ -17,5 +17,6 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     return <Navigate to="/login" replace />;
   }
 
+  if (!labId) return <main className="p-8">An active laboratory staff assignment is required. <button onClick={signOut}>Sign out</button></main>;
   return <>{children}</>;
 }

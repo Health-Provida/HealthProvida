@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Navigation, Layers } from 'lucide-react';
@@ -47,7 +48,7 @@ const MapSection = () => {
           className="h-64 sm:h-80 lg:h-96 bg-gradient-to-br from-blue-100 via-green-100 to-teal-100 relative overflow-hidden cursor-pointer"
           onClick={handleMapClick}
         >
-          <img 
+          <ResponsiveImage
             className="w-full h-full object-cover" 
             alt="Interactive map showing clinic locations"
             src="https://images.unsplash.com/photo-1518487346609-25352f3e0c8c" />

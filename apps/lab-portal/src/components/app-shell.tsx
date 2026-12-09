@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { LAB_NAME } from "@/lib/lab-data";
+import { useAuth } from "@/context/AuthContext";
 import { useLab } from "@/lib/lab-store";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +86,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarFooter() {
+  const {currentLab} = useAuth();
   return (
     <div className="space-y-3 border-t border-border pt-4">
       <Link
@@ -97,11 +98,11 @@ function SidebarFooter() {
       </Link>
       <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/60 px-3 py-2.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-tint-blue text-[12px] font-semibold text-brand-blue">
-          MD
+          {currentLab?.name.slice(0,2).toUpperCase()}
         </span>
         <span className="min-w-0 leading-tight">
           <span className="block truncate text-[13px] font-semibold text-foreground">
-            {LAB_NAME}
+            {currentLab?.name}
           </span>
           <span className="block text-[11px] text-muted-foreground">Laboratory account</span>
         </span>
@@ -113,6 +114,7 @@ function SidebarFooter() {
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const {currentLab, user, staffRole, signOut} = useAuth();
   const { notifications } = useLab();
   const unread = notifications.filter((n) => !n.read).length;
 
@@ -145,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Sheet>
 
           <div className="hidden items-center gap-2 md:flex">
-            <span className="text-[15px] font-semibold text-foreground">{LAB_NAME}</span>
+            <span className="text-[15px] font-semibold text-foreground">{currentLab?.name}</span>
             <span className="inline-flex items-center gap-1 rounded-full border border-brand-green/25 bg-tint-green px-2 py-0.5 text-[11px] font-medium text-brand-green">
               <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Verified Laboratory
@@ -180,14 +182,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className="flex h-9 w-9 items-center justify-center rounded-full bg-tint-blue text-[12px] font-semibold text-brand-blue focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   aria-label="Account menu"
                 >
-                  MD
+                  {currentLab?.name.slice(0,2).toUpperCase()}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel>
-                  <span className="block text-[13px] font-semibold">Dr. Ifeoma Nnamdi</span>
+                  <span className="block text-[13px] font-semibold">{user?.user_metadata?.full_name || user?.email}</span>
                   <span className="block text-[12px] font-normal text-muted-foreground">
-                    Laboratory Administrator
+                    {staffRole?.replaceAll("_"," ")}
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -198,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link to="/settings">Settings</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={signOut}>
                   <LogOut className="mr-2 h-4 w-4" /> Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>

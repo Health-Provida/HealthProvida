@@ -1,3 +1,4 @@
+import { portalUrl } from '@/utils/portalUrl';
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from '@/components/ui/toaster';
@@ -19,7 +20,7 @@ import AuthConfirmPage from '@/pages/AuthConfirmPage';
 // ─── Lazy-loaded pages ──────────────────────────────────────────
 const AboutPage = lazy(() => import('@/pages/AboutPage'));
 const ServicesPage = lazy(() => import('@/pages/ServicesPage'));
-const JoinProviderPage = lazy(() => import('@/pages/JoinProviderPage'));
+const JoinProviderPage = lazy(() => import('@/pages/ProviderApplicationDashboard'));
 const JoinLabPage = lazy(() => import('@/pages/JoinLabPage'));
 const ContactPage = lazy(() => import('@/pages/ContactPage'));
 const ClinicPage = lazy(() => import('@/pages/ClinicPage'));
@@ -42,10 +43,15 @@ const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'));
 const PaymentTermsPage = lazy(() => import('@/pages/PaymentTermsPage'));
 const NonDiscriminationPage = lazy(() => import('@/pages/NonDiscriminationPage'));
 
-// ─── Embedded portal routers (eager — they handle their own lazy loading) ──
-import AdminRouter from '@/pages/admin/AdminRouter';
-import ProviderRouter from '@/pages/provider/ProviderRouter';
-import LabRouter from '@/pages/lab/LabRouter';
+function LegacyPortalRedirect({ portal }: { portal: Parameters<typeof portalUrl>[0] }) {
+  React.useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    const path = pathname.slice(portal.length + 1);
+    const dashboard = portal === 'provider' && /^\/dashboard\/?$/.test(path);
+    window.location.replace(portalUrl(portal) + (dashboard ? '/' : path || '/') + search + hash);
+  }, [portal]);
+  return null;
+}
 
 // ─── Page loader fallback ───────────────────────────────────────
 function PageLoader() {
@@ -81,35 +87,9 @@ function App() {
               <Route path="/reset-password" element={<Navigate to="/login" replace />} />
               <Route path="/verify-email" element={<Navigate to="/login" replace />} />
 
-              {/* Admin panel — its own layout, protected */}
-              <Route
-                path="/admin/*"
-                element={
-                  <ProtectedRoute requiredRole="admin">
-                    <AdminRouter />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Provider dashboard — its own layout, protected */}
-              <Route
-                path="/provider/*"
-                element={
-                  <ProtectedRoute requiredRole="provider">
-                    <ProviderRouter />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Laboratory portal — its own layout, requires auth only (lab_staff checked inside) */}
-              <Route
-                path="/lab/*"
-                element={
-                  <ProtectedRoute>
-                    <LabRouter />
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/provider/*" element={<LegacyPortalRedirect portal="provider" />} />
+              <Route path="/lab/*" element={<LegacyPortalRedirect portal="lab" />} />
+              <Route path="/admin/*" element={<LegacyPortalRedirect portal="admin" />} />
 
               {/* Standalone pages (no header/footer) */}
               <Route path="/clinic/:slug/photos" element={<ClinicPhotosPage />} />

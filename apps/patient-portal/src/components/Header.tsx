@@ -1,3 +1,4 @@
+import { portalUrl } from '@/utils/portalUrl';
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
@@ -113,26 +114,26 @@ const Header = () => {
 
             {/* Admin Panel Link — visible only to admins */}
             {isAdmin && (
-              <Link
-                to="/admin"
+              <a
+                href={portalUrl('admin')}
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shadow-sm"
                 title="Admin Panel"
               >
                 <Shield className="w-3.5 h-3.5" />
                 Admin
-              </Link>
+              </a>
             )}
 
             {/* Provider Dashboard Link — visible only to providers */}
             {isProvider && (
-              <Link
-                to="/provider/dashboard"
+              <a
+                href={portalUrl('provider')}
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-teal-600 to-green-600 text-white text-xs font-semibold hover:from-teal-700 hover:to-green-700 transition shadow-sm"
                 title="Provider Dashboard"
               >
                 <Stethoscope className="w-3.5 h-3.5" />
                 Dashboard
-              </Link>
+              </a>
             )}
 
             {/* User Avatar — navigates to /profile */}
@@ -226,24 +227,24 @@ const Header = () => {
                         About
                       </NavLink>
                       {isAuthenticated && isAdmin && (
-                        <Link
-                          to="/admin"
+                        <a
+                          href={portalUrl('admin')}
                           onClick={() => setIsMenuOpen(false)}
                           className="flex items-center gap-2 text-sm font-medium py-2 px-3 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
                         >
                           <Shield className="w-3.5 h-3.5" />
                           Admin Panel
-                        </Link>
+                        </a>
                       )}
                       {isAuthenticated && isProvider && (
-                        <Link
-                          to="/provider/dashboard"
+                        <a
+                          href={portalUrl('provider')}
                           onClick={() => setIsMenuOpen(false)}
                           className="flex items-center gap-2 text-sm font-medium py-2 px-3 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
                         >
                           <Stethoscope className="w-3.5 h-3.5" />
                           Provider Dashboard
-                        </Link>
+                        </a>
                       )}
                     </div>
 
@@ -279,6 +280,14 @@ const Header = () => {
                             <CalendarCheck className="w-4 h-4 flex-shrink-0" />
                             <span className="flex-1">Appointments</span>
                           </Link>
+                          <Link
+                            to="/results"
+                            onClick={() => setIsMenuOpen(false)}
+                            className="flex items-center gap-3 text-sm font-medium py-2.5 px-3 rounded-xl text-gray-700 hover:bg-gray-50 transition-colors"
+                          >
+                            <CalendarCheck className="w-4 h-4 flex-shrink-0" />
+                            <span className="flex-1">Lab results</span>
+                          </Link>
 
                           <Link
                             to="/messages"
@@ -299,25 +308,25 @@ const Header = () => {
                           </Link>
 
                           {isAdmin && (
-                            <Link
-                              to="/admin"
+                            <a
+                              href={portalUrl('admin')}
                               onClick={() => setIsMenuOpen(false)}
                               className="flex items-center gap-3 text-sm font-medium py-2.5 px-3 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors"
                             >
                               <Shield className="w-4 h-4 flex-shrink-0" />
                               <span className="flex-1">Admin Dashboard</span>
-                            </Link>
+                            </a>
                           )}
 
                           {isProvider && (
-                            <Link
-                              to="/provider/dashboard"
+                            <a
+                              href={portalUrl('provider')}
                               onClick={() => setIsMenuOpen(false)}
                               className="flex items-center gap-3 text-sm font-medium py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-600 to-green-600 text-white hover:from-teal-700 hover:to-green-700 transition-colors"
                             >
                               <Stethoscope className="w-4 h-4 flex-shrink-0" />
                               <span className="flex-1">Provider Dashboard</span>
-                            </Link>
+                            </a>
                           )}
                         </>
                       )}

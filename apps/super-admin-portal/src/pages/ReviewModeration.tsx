@@ -58,18 +58,17 @@ interface Review {
 }
 
 async function fetchReviews(statusFilter?: string): Promise<Review[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   let query = supabase
     .from("reviews")
-    .select("*, clinics(practitioner_name)")
+    .select("*, patient_ref:author_name,comment:review_text,friendliness:staff_friendliness_rating,wait_time:wait_time_rating,care_quality:quality_of_care_rating,cleanliness:facility_cleanliness_rating,clinics(practitioner_name)")
     .order("created_at", { ascending: false });
   if (statusFilter && statusFilter !== "all") {
     query = query.eq("status", statusFilter);
   }
   const { data, error } = await query;
   if (error) {
-    console.error("fetchReviews:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return (data ?? []).map((r: any) => ({
     ...r,
@@ -82,7 +81,7 @@ async function moderateReview(
   action: "approved" | "rejected" | "deleted",
   adminNote?: string,
 ) {
-  if (!supabase) return null;
+  if (!supabase) throw new Error("Database unavailable");
   if (action === "deleted") {
     const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
     if (error) throw new Error(error.message);
@@ -118,7 +117,7 @@ function StarRating({ rating }: { rating: number }) {
 
 export default function ReviewModeration() {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("flagged");
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [adminNote, setAdminNote] = useState("");
 

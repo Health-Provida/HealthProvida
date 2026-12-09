@@ -35,10 +35,12 @@ export default function OrderDetail() {
     );
   }
 
-  const advance = (status: OrderStatus, message: string) => {
-    setOrderStatus(order.id, status);
+  const advance = async (status: OrderStatus, message: string) => {
+    try { await setOrderStatus(order.id, status); }
+    catch (error) { toast.error(String(error)); return false; }
     pushActivity({ title: message, meta: `${order.id} · just now`, type: "success" });
     toast.success(message, { description: order.id });
+    return true;
   };
 
   return (
@@ -51,7 +53,7 @@ export default function OrderDetail() {
       </Link>
 
       <PageHeader
-        title={order.id}
+        title={order.reference}
         subtitle={`Ordered ${order.orderedAt} · ${order.payer}`}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -67,8 +69,7 @@ export default function OrderDetail() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    setOrderStatus(order.id, "cancelled");
-                    toast("Order declined", { description: order.id });
+                    void advance("cancelled", "Order declined");
                   }}
                 >
                   Decline
@@ -86,12 +87,11 @@ export default function OrderDetail() {
             {order.status === "processing" && (
               <Button
                 className="bg-brand-green hover:bg-brand-green/90"
-                onClick={() => {
-                  advance("results_ready", "Result marked ready");
-                  navigate("/results");
+                onClick={async () => {
+                  if (await advance("results_ready", "Result drafts ready")) navigate("/results");
                 }}
               >
-                Upload result
+                Enter results
               </Button>
             )}
             {order.status === "results_ready" && (
@@ -112,7 +112,7 @@ export default function OrderDetail() {
             <dl className="grid gap-4 px-5 py-4 sm:grid-cols-2">
               <Field label="Full name" value={order.patientName} />
               <Field label="Patient ID" value={order.patientId} />
-              <Field label="Age / Gender" value={`${order.age} · ${order.gender}`} />
+              <Field label="Age / Gender" value={`${order.age ?? "—"} · ${order.gender}`} />
               <Field label="Payer" value={order.payer} />
               <Field
                 label="Phone"

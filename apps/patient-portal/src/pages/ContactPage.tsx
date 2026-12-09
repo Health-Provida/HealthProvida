@@ -81,8 +81,8 @@ const ContactPage = () => {
       }
 
       const { error } = await supabase.from('contact_messages').insert({
-        name: formData.name,
-        email: formData.email,
+        sender_name: formData.name,
+        sender_email: formData.email,
         phone: formData.phone || null,
         subject: formData.subject,
         message: formData.message,
@@ -117,6 +117,10 @@ const ContactPage = () => {
           name="description"
           content="Get in touch with the HealthProvida team. We're here to help patients, providers, and labs."
         />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content="Contact Us | HealthProvida" />
+        <meta property="og:description" content="Get in touch with the HealthProvida team. We're here to help patients, providers, and labs." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <section>

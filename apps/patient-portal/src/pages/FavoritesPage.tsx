@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React from 'react';
 import { Helmet } from 'react-helmet';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +20,7 @@ function FavoriteClinicCard({ clinic, onRemove, onClick }) {
     >
       {/* Image Container */}
       <div className="relative aspect-[4/3] rounded-2xl overflow-hidden mb-3 bg-gradient-to-br from-gray-100 to-gray-200">
-        <img
+        <ResponsiveImage
           src={clinic.image_src}
           alt={clinic.practitioner_name}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

@@ -1,11 +1,3 @@
-/**
- * Supabase query functions for the Super Admin Portal.
- *
- * Each function gracefully handles a missing Supabase client (returns empty
- * arrays / null) so the portal can still render with mock data during local
- * development without credentials.
- */
-
 import { supabase } from "./supabase";
 import type {
   Provider,
@@ -131,9 +123,9 @@ function mapHmoAccount(row: DbRow): HmoAccount {
     id: asString(row.id),
     name: asString(row.name),
     members: asNumber(row.members),
-    networkProviders: asNumber(row.network_providers ?? row.networkProviders),
+    networkProviders: asNumber((row.clinic_hmos as {count:number}[] | undefined)?.[0]?.count),
     plan: asString(row.plan, "FREE") as HmoAccount["plan"],
-    status: asString(row.status, "Active") as HmoAccount["status"],
+    status: (row.is_active === false ? "Inactive" : asString(row.status,"Active")) as HmoAccount["status"],
     monthlyRevenue: asNumber(row.monthly_revenue ?? row.monthlyRevenue),
     renewalDate: asString(row.renewal_date ?? row.renewalDate),
     contact: asString(row.contact),
@@ -189,7 +181,7 @@ function mapAdminUser(row: DbRow): AdminUser {
   };
 }
 
-function mapAdminAction(row: DbRow): AdminAction {
+export function mapAdminAction(row: DbRow): AdminAction {
   return {
     id: asString(row.id),
     timestamp: asString(row.logged_at ?? row.timestamp ?? row.created_at),
@@ -209,42 +201,39 @@ function mapAdminAction(row: DbRow): AdminAction {
 // ---------------------------------------------------------------------------
 
 export async function fetchProviders(): Promise<Provider[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
-    .from("admin_providers")
+    .from("admin_providers_view")
     .select("*")
-    .order("created_at", { ascending: false });
+    .order("date_added", { ascending: false });
   if (error) {
-    console.error("fetchProviders:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapProvider);
 }
 
 export async function fetchPendingProviders(): Promise<Provider[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
-    .from("admin_providers")
+    .from("admin_providers_view")
     .select("*")
     .in("verification", ["Submitted", "Under Review", "Changes Required"])
     .order("submitted_at", { ascending: true });
   if (error) {
-    console.error("fetchPendingProviders:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapProvider);
 }
 
 export async function fetchProviderById(id: string): Promise<Provider | null> {
-  if (!supabase) return null;
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
-    .from("admin_providers")
+    .from("admin_providers_view")
     .select("*")
     .eq("id", id)
     .maybeSingle();
   if (error) {
-    console.error("fetchProviderById:", error.message);
-    return null;
+    throw new Error(error.message);
   }
   return data ? mapProvider(data as DbRow) : null;
 }
@@ -254,82 +243,44 @@ export async function updateProviderVerification(
   verification: string,
   adminComment?: string,
 ): Promise<Provider | null> {
-  if (!supabase) return null;
-  const payload: Record<string, unknown> = {
-    verification,
-    updated_at: new Date().toISOString(),
-  };
-  if (adminComment !== undefined) {
-    payload.admin_comments = adminComment;
-    if (verification === "Rejected" && adminComment) {
-      payload.rejection_reason = adminComment;
-    }
-  }
-  const { data, error } = await supabase
-    .from("admin_providers")
-    .update(payload)
-    .eq("id", id)
-    .select()
-    .maybeSingle();
-  if (error) {
-    console.error("updateProviderVerification:", error.message);
-    throw new Error(error.message);
-  }
-  return data ? mapProvider(data as DbRow) : null;
+  if (!supabase) throw new Error("Database unavailable");
+  const states: Record<string,string> = {Verified:"verified",Rejected:"rejected","Changes Required":"changes_required"};
+  return updateClinic(id,{ verification:states[verification] ?? "pending", is_verified: verification === "Verified",
+    under_review: verification === "Under Review", ...(adminComment === undefined ? {} : {verification_note:adminComment}) });
 }
 
-export async function updateProviderStatus(id: string, status: string): Promise<Provider | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("admin_providers")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id)
-    .select()
-    .maybeSingle();
-  if (error) {
-    console.error("updateProviderStatus:", error.message);
-    throw new Error(error.message);
-  }
-  return data ? mapProvider(data as DbRow) : null;
+async function updateClinic(id:string, patch:Record<string,unknown>) {
+  if (!supabase) throw new Error("Database unavailable");
+  const {error} = await supabase.from("clinics").update(patch).eq("id",id).select("id").single();
+  if (error) throw new Error(error.message);
+  return fetchProviderById(id);
 }
 
-export async function updateProviderVisibility(
-  id: string,
-  visibility: string,
-): Promise<Provider | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("admin_providers")
-    .update({ visibility, updated_at: new Date().toISOString() })
-    .eq("id", id)
-    .select()
-    .maybeSingle();
-  if (error) {
-    console.error("updateProviderVisibility:", error.message);
-    throw new Error(error.message);
-  }
-  return data ? mapProvider(data as DbRow) : null;
+export async function updateProviderStatus(id:string,status:string) {
+  return updateClinic(id,{governance_status:status});
 }
 
-// ---------------------------------------------------------------------------
+export async function updateProviderVisibility(id:string,visibility:string) {
+  return updateClinic(id,{visibility:visibility === "Promoted" ? "promoted" : "organic",listing_hidden:visibility === "Hidden"});
+}
+
 // Tariffs
 // ---------------------------------------------------------------------------
 
 export async function fetchTariffs(): Promise<Tariff[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_tariffs")
     .select("*")
     .order("updated_at", { ascending: false });
   if (error) {
-    console.error("fetchTariffs:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapTariff);
 }
 
 export async function upsertTariff(tariff: Partial<Tariff>): Promise<Tariff | null> {
-  if (!supabase) return null;
+  if (!supabase) throw new Error("Database unavailable");
   const payload: Record<string, unknown> = {
     ...(tariff.id ? { id: tariff.id } : {}),
     service: tariff.service,
@@ -363,14 +314,13 @@ export async function upsertTariff(tariff: Partial<Tariff>): Promise<Tariff | nu
 // ---------------------------------------------------------------------------
 
 export async function fetchEncounters(): Promise<Encounter[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_encounters")
     .select("*")
     .order("check_in_time", { ascending: false });
   if (error) {
-    console.error("fetchEncounters:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapEncounter);
 }
@@ -380,16 +330,15 @@ export async function fetchEncounters(): Promise<Encounter[]> {
 // ---------------------------------------------------------------------------
 
 export async function fetchHmoAccounts(): Promise<HmoAccount[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
-    .from("admin_hmo_accounts")
-    .select("*")
+    .from("hmos")
+    .select("id,name,is_active,clinic_hmos(count),account:admin_hmo_accounts(members,plan,status,monthly_revenue,renewal_date,contact,authorization_latency_mins)")
     .order("name");
   if (error) {
-    console.error("fetchHmoAccounts:", error.message);
-    return [];
+    throw new Error(error.message);
   }
-  return ((data ?? []) as DbRow[]).map(mapHmoAccount);
+  return (data ?? []).map(row => mapHmoAccount({...row,...(Array.isArray(row.account) ? row.account[0] : row.account)}));
 }
 
 // ---------------------------------------------------------------------------
@@ -397,14 +346,13 @@ export async function fetchHmoAccounts(): Promise<HmoAccount[]> {
 // ---------------------------------------------------------------------------
 
 export async function fetchTransactions(): Promise<Transaction[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_transactions")
     .select("*")
     .order("date", { ascending: false });
   if (error) {
-    console.error("fetchTransactions:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapTransaction);
 }
@@ -414,14 +362,13 @@ export async function fetchTransactions(): Promise<Transaction[]> {
 // ---------------------------------------------------------------------------
 
 export async function fetchCampaigns(): Promise<Campaign[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_campaigns")
     .select("*")
     .order("start_date", { ascending: false });
   if (error) {
-    console.error("fetchCampaigns:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapCampaign);
 }
@@ -431,14 +378,13 @@ export async function fetchCampaigns(): Promise<Campaign[]> {
 // ---------------------------------------------------------------------------
 
 export async function fetchAdminUsers(): Promise<AdminUser[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_users")
     .select("*")
     .order("name");
   if (error) {
-    console.error("fetchAdminUsers:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapAdminUser);
 }
@@ -448,15 +394,14 @@ export async function fetchAdminUsers(): Promise<AdminUser[]> {
 // ---------------------------------------------------------------------------
 
 export async function fetchAdminActions(): Promise<AdminAction[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_audit_log")
     .select("*")
     .order("logged_at", { ascending: false })
     .limit(100);
   if (error) {
-    console.error("fetchAdminActions:", error.message);
-    return [];
+    throw new Error(error.message);
   }
   return ((data ?? []) as DbRow[]).map(mapAdminAction);
 }
@@ -464,7 +409,7 @@ export async function fetchAdminActions(): Promise<AdminAction[]> {
 export async function insertAdminAction(
   action: Omit<AdminAction, "id">,
 ): Promise<AdminAction | null> {
-  if (!supabase) return null;
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_audit_log")
     .insert({
@@ -492,20 +437,19 @@ export async function insertAdminAction(
 // ---------------------------------------------------------------------------
 
 export async function fetchDashboardStats(): Promise<DashboardStats | null> {
-  if (!supabase) return null;
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
-    .from("admin_dashboard_stats")
+    .from("governance_dashboard")
     .select("*")
     .maybeSingle();
   if (error) {
-    console.error("fetchDashboardStats:", error.message);
-    return null;
+    throw new Error(error.message);
   }
   return data as DashboardStats | null;
 }
 
 export async function fetchBookingsSeries(): Promise<SeriesPoint[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_encounters")
     .select("check_in_time, status")
@@ -536,7 +480,7 @@ export async function fetchBookingsSeries(): Promise<SeriesPoint[]> {
 }
 
 export async function fetchLatencySeries(): Promise<SeriesPoint[]> {
-  if (!supabase) return [];
+  if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("admin_hmo_accounts")
     .select("name, authorization_latency_mins")
@@ -585,65 +529,23 @@ export interface HmoClinicAcceptance {
   matchStatus: string;
 }
 
-export async function createHmoAccount(
-  input: HmoAccountInput,
-): Promise<HmoAccount | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("admin_hmo_accounts")
-    .insert({
-      name: input.name,
-      members: input.members,
-      network_providers: input.networkProviders,
-      plan: input.plan,
-      status: input.status,
-      monthly_revenue: input.monthlyRevenue,
-      renewal_date: input.renewalDate,
-      contact: input.contact,
-      authorization_latency_mins: input.authorizationLatencyMins,
-    })
-    .select()
-    .single();
-  if (error) {
-    console.error("createHmoAccount:", error.message);
-    throw new Error(error.message);
-  }
-  return data ? mapHmoAccount(data as DbRow) : null;
+async function saveHmoAccount(id:string | null, fields:Partial<HmoAccountInput>) {
+  if (!supabase) throw new Error("Database unavailable");
+  const {error} = await supabase.rpc("save_hmo_account",{hmo_key:id,fields});
+  if (error) throw new Error(error.message);
 }
 
-export async function updateHmoAccount(
-  id: string,
-  input: Partial<HmoAccountInput>,
-): Promise<HmoAccount | null> {
-  if (!supabase) return null;
-  const payload: Record<string, unknown> = {};
-  if (input.name !== undefined) payload.name = input.name;
-  if (input.members !== undefined) payload.members = input.members;
-  if (input.networkProviders !== undefined) payload.network_providers = input.networkProviders;
-  if (input.plan !== undefined) payload.plan = input.plan;
-  if (input.status !== undefined) payload.status = input.status;
-  if (input.monthlyRevenue !== undefined) payload.monthly_revenue = input.monthlyRevenue;
-  if (input.renewalDate !== undefined) payload.renewal_date = input.renewalDate;
-  if (input.contact !== undefined) payload.contact = input.contact;
-  if (input.authorizationLatencyMins !== undefined)
-    payload.authorization_latency_mins = input.authorizationLatencyMins;
+export function createHmoAccount(input:HmoAccountInput) {
+  return saveHmoAccount(null,input);
+}
 
-  const { data, error } = await supabase
-    .from("admin_hmo_accounts")
-    .update(payload)
-    .eq("id", id)
-    .select()
-    .single();
-  if (error) {
-    console.error("updateHmoAccount:", error.message);
-    throw new Error(error.message);
-  }
-  return data ? mapHmoAccount(data as DbRow) : null;
+export function updateHmoAccount(id:string,input:Partial<HmoAccountInput>) {
+  return saveHmoAccount(id,input);
 }
 
 export async function deleteHmoAccount(id: string): Promise<void> {
-  if (!supabase) return;
-  const { error } = await supabase.from("admin_hmo_accounts").delete().eq("id", id);
+  if (!supabase) throw new Error("Database unavailable");
+  const { error } = await supabase.from("hmos").delete().eq("id", id);
   if (error) {
     console.error("deleteHmoAccount:", error.message);
     throw new Error(error.message);
@@ -652,41 +554,15 @@ export async function deleteHmoAccount(id: string): Promise<void> {
 
 export async function fetchHmoClinics(
   hmoId: string,
-  hmoName: string,
 ): Promise<HmoClinicAcceptance[]> {
-  if (!supabase) return [];
-  // Try to find clinics that accept this HMO from the clinics table
-  const { data, error } = await supabase
-    .from("clinics")
-    .select("id, name, city, state, type, address, status, verification_status, supported_hmos")
-    .order("name");
-  if (error) {
-    console.error("fetchHmoClinics:", error.message);
-    return [];
-  }
-  if (!data) return [];
-
-  const targetName = hmoName.toLowerCase();
-  return (data as DbRow[])
-    .filter((row) => {
-      const hmos = row.supported_hmos;
-      if (!Array.isArray(hmos)) return false;
-      return hmos.some(
-        (h: any) =>
-          (typeof h === "string" && h.toLowerCase() === targetName) ||
-          (typeof h === "object" && h?.id === hmoId),
-      );
-    })
-    .map((row) => ({
-      id: asString(row.id),
-      name: asString(row.name),
-      city: asString(row.city),
-      state: asString(row.state),
-      type: asString(row.type),
-      address: asString(row.address),
-      status: asString(row.status),
-      verification: asString(row.verification_status),
-      plans: [],
-      matchStatus: "Matched",
-    }));
+  if (!supabase) throw new Error("Database unavailable");
+  const {data,error} = await supabase.from("clinic_hmos")
+    .select("clinics(id,practitioner_name,city,state,practice_type,address,verification)").eq("hmo_id",hmoId);
+  if (error) throw new Error(error.message);
+  return (data ?? []).flatMap(link => {
+    const clinic = link.clinics as unknown as DbRow | null;
+    return clinic ? [{id:asString(clinic.id),name:asString(clinic.practitioner_name),city:asString(clinic.city),
+      state:asString(clinic.state),type:asString(clinic.practice_type),address:asString(clinic.address),
+      verification:asString(clinic.verification),plans:[],matchStatus:"Matched"}] : [];
+  });
 }

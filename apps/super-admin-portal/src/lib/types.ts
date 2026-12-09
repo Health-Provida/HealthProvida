@@ -221,7 +221,7 @@ export interface Kpi {
   id: string;
   label: string;
   value: string;
-  change: number;
+  change?: number;
   description: string;
 }
 

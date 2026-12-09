@@ -54,7 +54,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { hmoAccounts as seedHmos, NGN, providers as seedProviders } from "@/lib/mock-data";
+import { NGN } from "@/lib/utils";
 import {
   createHmoAccount,
   deleteHmoAccount,
@@ -90,7 +90,6 @@ function emptyHmo(): EditableHmo {
 
 export default function HmoManagement() {
   const queryClient = useQueryClient();
-  const [fallbackHmos, setFallbackHmos] = useState<EditableHmo[]>(seedHmos);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [planFilter, setPlanFilter] = useState<string>(ALL);
@@ -107,12 +106,7 @@ export default function HmoManagement() {
     queryFn: fetchHmoAccounts,
   });
 
-  const usingFallback = !remoteHmos || remoteHmos.length === 0;
-  const hmos: EditableHmo[] = useMemo(
-    () => (usingFallback ? fallbackHmos : (remoteHmos as EditableHmo[])),
-    [usingFallback, fallbackHmos, remoteHmos],
-  );
-
+  const hmos: EditableHmo[] = remoteHmos ?? [];
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return hmos.filter((h) => {
@@ -127,39 +121,11 @@ export default function HmoManagement() {
   const { data: remoteClinics, isLoading: clinicsLoading } = useQuery({
     queryKey: ["hmo-clinics", clinicsHmo?.id, clinicsHmo?.name],
     queryFn: () =>
-      clinicsHmo ? fetchHmoClinics(clinicsHmo.id, clinicsHmo.name) : Promise.resolve([]),
+      clinicsHmo ? fetchHmoClinics(clinicsHmo.id) : Promise.resolve([]),
     enabled: Boolean(clinicsHmo),
   });
 
-  const acceptingClinics: HmoClinicAcceptance[] = useMemo(() => {
-    if (!clinicsHmo) return [];
-    if (remoteClinics && remoteClinics.length > 0) return remoteClinics;
-
-    const targetName = clinicsHmo.name.toLowerCase();
-    return seedProviders
-      .filter((p) =>
-        p.hmoMatches.some(
-          (m) => m.hmoId === clinicsHmo.id || m.hmoName.toLowerCase() === targetName,
-        ),
-      )
-      .map((p) => {
-        const match = p.hmoMatches.find(
-          (m) => m.hmoId === clinicsHmo.id || m.hmoName.toLowerCase() === targetName,
-        );
-        return {
-          id: p.id,
-          name: p.name,
-          city: p.city,
-          state: p.state,
-          type: p.type,
-          address: p.address,
-          status: p.status,
-          verification: p.verification,
-          plans: match?.plans ?? [],
-          matchStatus: match?.status ?? "Matched",
-        };
-      });
-  }, [clinicsHmo, remoteClinics]);
+  const acceptingClinics = remoteClinics ?? [];
 
   const saveMutation = useMutation({
     mutationFn: async (payload: { isNew: boolean; item: EditableHmo }) => {
@@ -177,19 +143,9 @@ export default function HmoManagement() {
       if (payload.isNew) {
         return createHmoAccount(input);
       }
-      if (usingFallback) return null;
       return updateHmoAccount(payload.item.id, input);
     },
     onSuccess: (created, variables) => {
-      if (usingFallback && !created) {
-        setFallbackHmos((prev) => {
-          if (variables.isNew) {
-            const newId = `HMO-${String(prev.length + 1).padStart(2, "0")}`;
-            return [{ ...variables.item, id: newId }, ...prev];
-          }
-          return prev.map((h) => (h.id === variables.item.id ? variables.item : h));
-        });
-      }
       queryClient.invalidateQueries({ queryKey: ["hmo-accounts"] });
       setFormOpen(false);
       setEditing(null);
@@ -207,17 +163,10 @@ export default function HmoManagement() {
   const toggleMutation = useMutation({
     mutationFn: async ({ hmo, active }: { hmo: EditableHmo; active: boolean }) => {
       const nextStatus: ManagedHmoStatus = active ? "Active" : "Inactive";
-      if (!usingFallback) {
-        await updateHmoAccount(hmo.id, { status: nextStatus });
-      }
+      await updateHmoAccount(hmo.id, { status: nextStatus });
       return { hmo, nextStatus };
     },
     onSuccess: ({ hmo, nextStatus }) => {
-      if (usingFallback) {
-        setFallbackHmos((prev) =>
-          prev.map((item) => (item.id === hmo.id ? { ...item, status: nextStatus } : item)),
-        );
-      }
       queryClient.invalidateQueries({ queryKey: ["hmo-accounts"] });
       toast.success(
         `${hmo.name} ${nextStatus === "Active" ? "activated" : "deactivated"}`,
@@ -230,15 +179,10 @@ export default function HmoManagement() {
 
   const deleteMutation = useMutation({
     mutationFn: async (hmo: EditableHmo) => {
-      if (!usingFallback) {
-        await deleteHmoAccount(hmo.id);
-      }
+      await deleteHmoAccount(hmo.id);
       return hmo;
     },
     onSuccess: (hmo) => {
-      if (usingFallback) {
-        setFallbackHmos((prev) => prev.filter((item) => item.id !== hmo.id));
-      }
       queryClient.invalidateQueries({ queryKey: ["hmo-accounts"] });
       setDeleteTarget(null);
       toast.success(`${hmo.name} removed`);
@@ -569,10 +513,7 @@ export default function HmoManagement() {
                     id="hmo-providers"
                     type="number"
                     min={0}
-                    value={editing.networkProviders}
-                    onChange={(e) =>
-                      setEditing({ ...editing, networkProviders: Number(e.target.value) })
-                    }
+                    readOnly value={editing.networkProviders}
                   />
                 </div>
                 <div>

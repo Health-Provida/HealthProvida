@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { PageHeader, Surface } from "@/components/ui-kit";
@@ -14,32 +17,54 @@ const prefs = [
 ];
 
 export default function Settings() {
+  const { user, staffRole, labId } = useAuth();
+  const team = useQuery({
+    queryKey: ["lab-team", labId],
+    queryFn: async () => {
+      const { data, error } = await supabase!
+        .from("lab_staff")
+        .select("user_id,role")
+        .eq("lab_id", labId)
+        .eq("is_active", true);
+      if (error) throw error;
+      return data;
+    },
+  });
   return (
     <AppShell>
       <PageHeader title="Settings" subtitle="Account, notifications and team access" />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Surface title="Account">
-          <div className="grid gap-4 px-5 py-4">
+          <form
+            className="grid gap-4 px-5 py-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const name = new FormData(e.currentTarget).get("name");
+              const { error } = await supabase!.auth.updateUser({ data: { full_name: name } });
+              if (error) toast.error(error.message);
+              else toast.success("Account updated");
+            }}
+          >
             <div>
               <Label className="text-[13px]">Full name</Label>
-              <Input className="mt-1.5" defaultValue="Dr. Ifeoma Nnamdi" />
+              <Input
+                className="mt-1.5"
+                name="name"
+                required
+                defaultValue={user?.user_metadata?.full_name ?? ""}
+              />
             </div>
             <div>
               <Label className="text-[13px]">Email</Label>
-              <Input className="mt-1.5" defaultValue="ifeoma@meridiandiagnostics.ng" />
+              <Input className="mt-1.5" value={user?.email ?? ""} readOnly />
             </div>
             <div>
               <Label className="text-[13px]">Role</Label>
-              <Input className="mt-1.5" defaultValue="Laboratory Administrator" readOnly />
+              <Input className="mt-1.5" value={staffRole ?? ""} readOnly />
             </div>
-            <Button
-              className="w-fit bg-brand-blue hover:bg-brand-blue/90"
-              onClick={() => toast.success("Account updated")}
-            >
-              Save account
-            </Button>
-          </div>
+            <Button className="w-fit bg-brand-blue hover:bg-brand-blue/90">Save account</Button>
+          </form>
         </Surface>
 
         <Surface title="Notification preferences">
@@ -51,11 +76,19 @@ export default function Settings() {
                   <p className="text-[12.5px] text-muted-foreground">{p.desc}</p>
                 </div>
                 <Switch
-                  defaultChecked
+                  checked={user?.user_metadata?.lab_preferences?.[p.id] ?? true}
                   aria-label={p.label}
-                  onCheckedChange={(v) =>
-                    toast(v ? "Enabled" : "Disabled", { description: p.label })
-                  }
+                  onCheckedChange={async (checked) => {
+                    const { error } = await supabase!.auth.updateUser({
+                      data: {
+                        lab_preferences: {
+                          ...user?.user_metadata?.lab_preferences,
+                          [p.id]: checked,
+                        },
+                      },
+                    });
+                    if (error) toast.error(error.message);
+                  }}
                 />
               </li>
             ))}
@@ -64,21 +97,13 @@ export default function Settings() {
 
         <Surface title="Team access" className="lg:col-span-2">
           <ul className="divide-y divide-border">
-            {[
-              ["Dr. Ifeoma Nnamdi", "Laboratory Administrator"],
-              ["Samuel Okoro", "Phlebotomist"],
-              ["Ngozi Umeh", "Medical Laboratory Scientist"],
-            ].map(([name, role]) => (
-              <li key={name} className="flex items-center justify-between px-5 py-3.5">
-                <div>
-                  <p className="text-[14px] font-medium text-foreground">{name}</p>
-                  <p className="text-[12.5px] text-muted-foreground">{role}</p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => toast("Manage access (demo)")}>
-                  Manage
-                </Button>
+            {team.isError && <li>Unable to load team members.</li>}
+            {team.data?.map((member) => (
+              <li key={member.user_id} className="px-5 py-3">
+                {user && member.user_id === user.id ? user.email : member.user_id} ·{" "}
+                {member.role.replaceAll("_", " ")}
               </li>
-            ))}
+            ))}{" "}
           </ul>
         </Surface>
       </div>

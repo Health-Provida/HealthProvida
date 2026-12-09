@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Share, Heart, X, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
@@ -276,7 +277,7 @@ export default function ClinicPhotosPage() {
                   ? 'border-2 border-gray-900'
                   : 'border-2 border-transparent'
                 }`}>
-                <img
+                <ResponsiveImage
                   src={ward.images[0]}
                   alt={ward.title}
                   className="w-full h-full object-cover"
@@ -324,7 +325,7 @@ export default function ClinicPhotosPage() {
                       className={`rounded-xl sm:rounded-2xl overflow-hidden cursor-pointer group ${index === 0 ? 'col-span-2 aspect-[16/10] sm:aspect-[16/9]' : 'aspect-square'
                         }`}
                     >
-                      <img
+                      <ResponsiveImage
                         src={imgSrc}
                         alt={`${ward.title} - Photo ${index + 1}`}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
@@ -375,7 +376,7 @@ export default function ClinicPhotosPage() {
               <ChevronLeft className="w-6 h-6 text-gray-900" />
             </button>
 
-            <img
+            <ResponsiveImage
               src={allImages[currentImageIndex].url}
               alt={allImages[currentImageIndex].room}
               className="max-h-[80vh] max-w-[90vw] sm:max-h-[85vh] sm:max-w-[85vw] object-contain rounded-2xl shadow-2xl"

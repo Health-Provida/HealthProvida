@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState } from 'react';
 import { Star, MapPin, Phone, Clock, Heart, X, Calendar, Shield, Stethoscope } from 'lucide-react';
 import { useClinics } from '@/context/ClinicsContext';
@@ -28,7 +29,7 @@ function ClinicDialog({ clinic, isOpen, onClose }) {
         {/* Header */}
         <div className="bg-white border-b border-gray-200 p-4 sm:p-6 flex items-start justify-between gap-3 flex-shrink-0">
           <div className="flex gap-3 sm:gap-4 flex-1 min-w-0">
-            <img 
+            <ResponsiveImage
               src={clinic.image_src}
               alt={clinic.practitioner_name}
               className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover flex-shrink-0"
@@ -192,7 +193,7 @@ function ClinicCard({ clinic, onClick }) {
     >
       <div className="flex flex-col md:flex-row gap-6">
         <div className="md:w-64 h-48 md:h-40 rounded-lg overflow-hidden bg-gradient-to-br from-blue-100 to-green-100">
-          <img 
+          <ResponsiveImage
             className="w-full h-full object-cover" 
             alt={`${clinic.practitioner_name} medical facility`}
             src={clinic.image_src}

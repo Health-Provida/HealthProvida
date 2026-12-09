@@ -63,44 +63,7 @@ interface ClinicImage {
 /* ------------------------------------------------------------------ */
 /* Mock data for local dev                                             */
 /* ------------------------------------------------------------------ */
-const mockImages: ClinicImage[] = [
-  {
-    id: "img-1",
-    clinic_id: "clinic-1",
-    image_url: "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=400",
-    category: "reception_area",
-    image_review_status: "pending",
-    created_at: new Date(Date.now() - 86400000).toISOString(),
-    clinic: { name: "Lagos General Hospital", city: "Lagos", state: "Lagos" },
-  },
-  {
-    id: "img-2",
-    clinic_id: "clinic-1",
-    image_url: "https://images.unsplash.com/photo-1538108149393-fbbd81895907?w=400",
-    category: "consulting_room",
-    image_review_status: "pending",
-    created_at: new Date(Date.now() - 72000000).toISOString(),
-    clinic: { name: "Lagos General Hospital", city: "Lagos", state: "Lagos" },
-  },
-  {
-    id: "img-3",
-    clinic_id: "clinic-2",
-    image_url: "https://images.unsplash.com/photo-1504439468489-c8920d796a29?w=400",
-    category: "operating_theater",
-    image_review_status: "pending",
-    created_at: new Date(Date.now() - 43200000).toISOString(),
-    clinic: { name: "Abuja Medical Centre", city: "Abuja", state: "FCT" },
-  },
-  {
-    id: "img-4",
-    clinic_id: "clinic-2",
-    image_url: "https://images.unsplash.com/photo-1551190822-a9333d879b1f?w=400",
-    category: "laboratory",
-    image_review_status: "pending",
-    created_at: new Date(Date.now() - 36000000).toISOString(),
-    clinic: { name: "Abuja Medical Centre", city: "Abuja", state: "FCT" },
-  },
-];
+
 
 /* ------------------------------------------------------------------ */
 /* Fetch functions                                                     */
@@ -108,11 +71,11 @@ const mockImages: ClinicImage[] = [
 async function fetchPendingImages(
   statusFilter: string,
 ): Promise<ClinicImage[]> {
-  if (!supabase) return mockImages;
+  if (!supabase) throw new Error("Database unavailable");
 
   const query = supabase
     .from("clinic_images")
-    .select("id, clinic_id, image_url, category, image_review_status, admin_notes, created_at, clinics(name, city, state)")
+    .select("id, clinic_id, image_url, category:ward_id, image_review_status, admin_notes, created_at, clinics(name:practitioner_name, city, state)")
     .order("created_at", { ascending: false });
 
   if (statusFilter !== "all") {
@@ -122,7 +85,7 @@ async function fetchPendingImages(
   const { data, error } = await query;
   if (error) {
     console.error("fetchPendingImages:", error.message);
-    return mockImages;
+    throw error;
   }
 
   return (data ?? []).map((row: any) => ({
@@ -142,7 +105,7 @@ async function updateImageStatus(
   status: "approved" | "rejected" | "reshoot_requested",
   notes?: string,
 ): Promise<void> {
-  if (!supabase) return;
+  if (!supabase) throw new Error("Database unavailable");
   const updatePayload: Record<string, any> = {
     image_review_status: status,
     reviewed_at: new Date().toISOString(),
@@ -152,7 +115,7 @@ async function updateImageStatus(
   const { error } = await supabase
     .from("clinic_images")
     .update(updatePayload)
-    .eq("id", imageId);
+    .eq("id", imageId).select("id").single();
 
   if (error) throw error;
 }

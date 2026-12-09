@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { BRAND_ICON, BRAND_LOGO } from "@/lib/brand";
-import { notifications } from "@/lib/mock-data";
+import { fetchPendingProviders } from "@/lib/supabase-queries";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { navGroups, routeTitles } from "./nav";
 import { Badge } from "@/components/ui/badge";
@@ -87,14 +88,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </nav>
       </ScrollArea>
-      <div className="border-t border-sidebar-border p-3">
-        <div className="rounded-lg bg-sidebar-accent p-3">
-          <p className="text-xs font-medium text-sidebar-foreground">Platform status</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            All services operational · Lagos region
-          </p>
-        </div>
-      </div>
+
     </div>
   );
 }
@@ -104,7 +98,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, role, fullName, signOut } = useAuth();
-  const unread = notifications.filter((n) => n.unread).length;
+  const pending = useQuery({queryKey:["pendingProviders"],queryFn:fetchPendingProviders});
+  const notifications = (pending.data ?? []).map(p => ({id:p.id,title:p.name,description:p.verification,time:p.submittedAt}));
+  const unread = notifications.length;
 
   const displayName = fullName?.trim() || user?.email?.split("@")[0] || "Admin User";
   const displayEmail = user?.email ?? "admin@healthprovida.ng";
@@ -204,7 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <DropdownMenuContent align="end" className="w-80">
               <DropdownMenuLabel className="flex items-center justify-between">
                 Notifications
-                <Badge variant="secondary">{unread} new</Badge>
+                <Badge variant="secondary">{unread} pending</Badge>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               {notifications.map((n) => (

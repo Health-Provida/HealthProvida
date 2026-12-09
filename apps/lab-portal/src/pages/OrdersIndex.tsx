@@ -30,7 +30,7 @@ export default function OrdersIndex() {
     const matchQuery =
       !q ||
       o.patientName.toLowerCase().includes(q) ||
-      o.id.toLowerCase().includes(q) ||
+      o.reference.toLowerCase().includes(q) ||
       o.tests.some((t) => t.name.toLowerCase().includes(q));
     return matchStatus && matchQuery;
   });
@@ -39,7 +39,7 @@ export default function OrdersIndex() {
     <AppShell>
       <PageHeader
         title="Laboratory orders"
-        subtitle="All diagnostic requests routed to Meridian Diagnostic Centre"
+        subtitle="All diagnostic requests routed to your laboratory"
       />
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -102,7 +102,7 @@ export default function OrdersIndex() {
               <tbody className="divide-y divide-border">
                 {rows.map((o) => (
                   <tr key={o.id} className="transition-colors hover:bg-secondary/60">
-                    <td className="px-5 py-3.5 font-medium text-foreground">{o.id}</td>
+                    <td className="px-5 py-3.5 font-medium text-foreground">{o.reference}</td>
                     <td className="px-5 py-3.5">
                       <span className="block text-foreground">{o.patientName}</span>
                       <span className="block text-[12px] text-muted-foreground">

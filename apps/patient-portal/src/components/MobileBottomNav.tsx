@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Search, Heart, CalendarCheck, User } from 'lucide-react';
+import { Home, Search, Heart, CalendarCheck, FlaskConical, User } from 'lucide-react';
 import { useFavorites } from '@/context/FavoritesContext';
 import { useAuth } from '@/context/AuthContext';
 
@@ -28,6 +28,7 @@ const tabs = [
     Icon: CalendarCheck,
     authRequired: true,
   },
+  { to: '/results', label: 'Results', Icon: FlaskConical, authRequired: true },
   {
     to: '/profile',
     label: 'Profile',
@@ -57,7 +58,7 @@ export default function MobileBottomNav() {
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Mobile navigation"
     >
-      <div className="grid grid-cols-5 h-16">
+      <div className="grid grid-cols-6 h-16">
         {tabs.map(({ to, label, Icon, exact, showBadge, authRequired, fallbackTo }) => {
           const dest = authRequired && !isAuthenticated ? (fallbackTo || '/login') : to;
           const isActive =

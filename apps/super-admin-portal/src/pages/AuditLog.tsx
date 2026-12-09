@@ -21,8 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Search, FileText, ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { fetchAdminActions } from "@/lib/supabase-queries";
-import { adminActions as mockActions } from "@/lib/mock-data";
+import { mapAdminAction } from "@/lib/supabase-queries";
 import type { AdminAction } from "@/lib/types";
 
 const PAGE_SIZE = 20;
@@ -31,21 +30,7 @@ async function fetchAuditLog(
   page: number,
   filters: { action?: string; admin?: string; dateFrom?: string; dateTo?: string },
 ): Promise<{ data: AdminAction[]; count: number }> {
-  if (!supabase) {
-    // fallback to mock
-    const filtered = mockActions.filter((a) => {
-      if (filters.action && !a.action.toLowerCase().includes(filters.action.toLowerCase()))
-        return false;
-      if (filters.admin && !a.admin.toLowerCase().includes(filters.admin.toLowerCase()))
-        return false;
-      return true;
-    });
-    return {
-      data: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-      count: filtered.length,
-    };
-  }
-
+  if (!supabase) throw new Error("Database unavailable");
   let query = supabase
     .from("admin_audit_log")
     .select("*", { count: "exact" })
@@ -68,9 +53,9 @@ async function fetchAuditLog(
   const { data, error, count } = await query;
   if (error) {
     console.error("fetchAuditLog:", error.message);
-    return { data: [], count: 0 };
+    throw error;
   }
-  return { data: (data ?? []) as AdminAction[], count: count ?? 0 };
+  return { data: (data ?? []).map(mapAdminAction), count: count ?? 0 };
 }
 
 function entityColor(entity: string): string {

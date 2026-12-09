@@ -19,15 +19,15 @@ function noClient() { return !supabase; }
 // ─── Local image fallback map ───────────────────────────────
 // Clinic IDs 1-9 have local PNGs bundled with the app.
 // When `image_url` is null/empty in the DB we fall back to these.
-import imageone from '../components/ui/imageone.png';
-import imagetwo from '../components/ui/imagetwo.png';
-import imagethree from '../components/ui/imagethree.png';
-import imagefour from '../components/ui/imagefour.png';
-import imagefive from '../components/ui/imagefive.png';
-import imagesix from '../components/ui/imagesix.png';
-import imageseven from '../components/ui/imageseven.png';
-import imageeight from '../components/ui/imageeight.png';
-import imagenine from '../components/ui/imagenine.png';
+import imageone from '../components/ui/imageone.webp';
+import imagetwo from '../components/ui/imagetwo.webp';
+import imagethree from '../components/ui/imagethree.webp';
+import imagefour from '../components/ui/imagefour.webp';
+import imagefive from '../components/ui/imagefive.webp';
+import imagesix from '../components/ui/imagesix.webp';
+import imageseven from '../components/ui/imageseven.webp';
+import imageeight from '../components/ui/imageeight.webp';
+import imagenine from '../components/ui/imagenine.webp';
 
 const LOCAL_IMAGE_MAP = {
   1: imageone,

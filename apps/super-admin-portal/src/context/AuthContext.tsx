@@ -34,95 +34,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [fullName, setFullName] = useState<string | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
-  const initRef = useRef(false);
-
-  const loadProfileRole = useCallback(async (userId: string) => {
-    if (!supabase) {
-      setRole(null);
-      setFullName(null);
-      setProfileLoading(false);
-      return;
-    }
-
-    setProfileLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("role, full_name")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (error) {
-        console.error("[AdminAuth] Failed to query profiles:", error.message);
-        setRole(null);
-        setFullName(null);
-        return;
-      }
-
-      setRole(data?.role ?? null);
-      setFullName(data?.full_name ?? null);
-    } catch (err) {
-      console.error("[AdminAuth] Profile lookup exception:", err);
-      setRole(null);
-      setFullName(null);
-    } finally {
-      setProfileLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (!supabase) {
       setInitialLoading(false);
       return;
     }
-
-    if (initRef.current) return;
-    initRef.current = true;
-
-    const initAuth = async () => {
-      try {
-        const {
-          data: { session: currentSession },
-        } = await supabase!.auth.getSession();
-        setSession(currentSession);
-        setUser(currentSession?.user ?? null);
-
-        if (currentSession?.user) {
-          await loadProfileRole(currentSession.user.id);
-        }
-      } catch (err) {
-        console.error("[AdminAuth] Failed to initialize session:", err);
-      } finally {
-        setInitialLoading(false);
-      }
-    };
-
-    initAuth();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
-      setSession(newSession);
-      setUser(newSession?.user ?? null);
-
-      if (newSession?.user) {
-        await loadProfileRole(newSession.user.id);
-      } else {
-        setRole(null);
-        setFullName(null);
-      }
-
-      if (event === "SIGNED_OUT") {
-        setRole(null);
-        setFullName(null);
-      }
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      setUser(next?.user ?? null);
+      setInitialLoading(false);
     });
-
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setRole(null);
+    setFullName(null);
+    setProfileId(null);
+    setProfileLoading(Boolean(user));
+    if (user && supabase) {
+      supabase
+        .from("profiles")
+        .select("role,full_name,status")
+        .eq("id", user.id)
+        .maybeSingle()
+        .then(({ data }) => {
+          if (!active) return;
+          setRole(data?.status === "active" ? data.role : null);
+          setFullName(data?.full_name ?? null);
+          setProfileId(user.id);
+          setProfileLoading(false);
+        });
+    }
     return () => {
-      subscription?.unsubscribe();
+      active = false;
     };
-  }, [loadProfileRole]);
-
+  }, [user?.id]);
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -139,10 +87,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role,
       fullName,
       isAdmin: role !== null && ALLOWED_ROLES.has(role),
-      loading: initialLoading || profileLoading,
+      loading: initialLoading || profileLoading || (!!user && profileId !== user.id),
       signOut,
     }),
-    [user, session, role, fullName, initialLoading, profileLoading, signOut],
+    [profileId, user, session, role, fullName, initialLoading, profileLoading, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

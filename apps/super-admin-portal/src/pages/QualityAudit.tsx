@@ -18,7 +18,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/context/AuthContext";
-import { providers as mockProviders } from "@/lib/mock-data";
 import { fetchProviders, insertAdminAction } from "@/lib/supabase-queries";
 
 function band(score: number) {
@@ -37,12 +36,13 @@ export default function QualityAudit() {
     queryFn: fetchProviders,
   });
 
-  const providers = data && data.length > 0 ? data : mockProviders;
+  const providers = data ?? [];
   const ranked = [...providers].sort((a, b) => a.auditScore - b.auditScore);
-  const average = providers.length
-    ? Math.round(providers.reduce((sum, p) => sum + p.auditScore, 0) / providers.length)
+  const assessed = providers.filter(p => p.lastAuditedAt);
+  const average = assessed.length
+    ? Math.round(assessed.reduce((sum, p) => sum + p.auditScore, 0) / assessed.length)
     : 0;
-  const atRisk = providers.filter((p) => p.auditScore < 70);
+  const atRisk = assessed.filter((p) => p.auditScore < 70);
 
   const scheduleAuditMutation = useMutation({
     mutationFn: () =>
@@ -173,7 +173,7 @@ export default function QualityAudit() {
                   ))
                 ) : (
                   ranked.map((p) => {
-                    const b = band(p.auditScore);
+                    const b = p.lastAuditedAt ? band(p.auditScore) : {label:"Awaiting audit",tone:"text-muted-foreground"};
                     return (
                       <TableRow key={p.id}>
                         <TableCell>
@@ -190,7 +190,7 @@ export default function QualityAudit() {
                         <TableCell>
                           <StatusBadge status={p.status} />
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">{p.auditScore}</TableCell>
+                        <TableCell className="text-right tabular-nums">{p.lastAuditedAt ? p.auditScore : "—"}</TableCell>
                         <TableCell className={`text-sm font-medium ${b.tone}`}>{b.label}</TableCell>
                         <TableCell className="text-right tabular-nums">
                           {p.averageRating.toFixed(1)}

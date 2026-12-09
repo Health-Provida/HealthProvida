@@ -11,13 +11,14 @@ import { Input } from "@/components/ui/input";
 import { resultStatusLabel } from "@/lib/lab-data";
 import { useLab } from "@/lib/lab-store";
 import { downloadLabResultPdf, generateLabResultPdf } from "@/lib/pdf-generator";
-import { publishResult } from "@/lib/supabase-services";
+import { useAuth } from "@/context/AuthContext";
+import type { LabResult } from "@/lib/lab-data";
+import { saveResult } from "@/lib/supabase-services";
 import { supabase } from "@/lib/supabase";
 
 export default function ResultDetail() {
   const { resultId } = useParams<{ resultId: string }>();
-  const { results, updateResult, setResultStatus, pushActivity } = useLab();
-  const [publishing, setPublishing] = useState(false);
+  const { results } = useLab();
   const result = results.find((r) => r.id === resultId);
 
   if (!result) {
@@ -31,6 +32,61 @@ export default function ResultDetail() {
     );
   }
 
+  return <ReportEditor key={result.id} saved={result} />;
+}
+
+function ReportEditor({ saved }: { saved: LabResult }) {
+  const { refresh } = useLab();
+  const { user, currentLab, labId, staffRole } = useAuth();
+  const [draft, setDraft] = useState(saved);
+  const [publishing, setPublishing] = useState(false);
+  const result = saved.status === "published" ? saved : draft;
+  const updateResult = (patch: Partial<LabResult>) =>
+    setDraft((previous) => ({ ...previous, ...patch }));
+  const options = {
+    labName: currentLab?.name ?? "Laboratory",
+    labAddress: currentLab?.address,
+    labPhone: currentLab?.phone,
+    scientistName: user?.user_metadata?.full_name || user?.email,
+  };
+  async function getLogo() {
+    const response = await fetch(import.meta.env.BASE_URL + "health-provida-icon.png");
+    if (!response.ok) throw new Error("Unable to load report logo");
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  async function save(publish: boolean) {
+    setPublishing(true);
+    let path: string | null = null;
+    try {
+      if (publish) {
+        if (
+          !result.rows.length ||
+          result.rows.some((row) => !row.value.trim() || !row.analyte.trim())
+        )
+          throw new Error("Enter an analyte and value for each result row.");
+        path = [labId, result.id, crypto.randomUUID() + ".pdf"].join("/");
+        const report = generateLabResultPdf(result, {
+          ...options,
+          logo: await getLogo(),
+          verifiedAt: new Date().toISOString(),
+        });
+        const { error } = await supabase!.storage
+          .from("lab-results")
+          .upload(path, report, { contentType: "application/pdf" });
+        if (error) throw error;
+      }
+      await saveResult(result, path);
+      const records = await refresh();
+      const stored = records.results.find((r) => r.id === result.id);
+      if (stored) setDraft(stored);
+      toast.success(publish ? "Report published" : "Draft saved");
+    } catch (error) {
+      if (path) await supabase!.storage.from("lab-results").remove([path]);
+      toast.error(error instanceof Error ? error.message : "Unable to save report");
+    } finally {
+      setPublishing(false);
+    }
+  }
   const readOnly = result.status === "published";
 
   return (
@@ -50,91 +106,41 @@ export default function ResultDetail() {
             <StatusBadge status={result.status} label={resultStatusLabel[result.status]} />
             <Button
               variant="outline"
-              onClick={() => {
-                const pdfOpts = {
-                  labName: "HealthProvida Laboratory",
-                  labAddress: "Lagos, Nigeria",
-                  scientistName: "Lab Scientist",
-                  verifiedAt: new Date().toLocaleDateString("en-NG"),
-                };
-                downloadLabResultPdf(result, pdfOpts);
-                toast.success("PDF downloaded", { description: result.orderId });
+              onClick={async () => {
+                try {
+                  if (readOnly) {
+                    if (!saved.reportPath) throw new Error("No PDF is attached to this report");
+                    const path = saved.reportPath.split("/object/public/lab-results/").pop()!;
+                    const { data, error } = await supabase!.storage
+                      .from("lab-results")
+                      .createSignedUrl(path, 60, { download: true });
+                    if (error) throw error;
+                    window.location.assign(data.signedUrl);
+                  } else
+                    downloadLabResultPdf(result, {
+                      ...options,
+                      logo: await getLogo(),
+                      scientistName: undefined,
+                    });
+                } catch (error) {
+                  toast.error(String(error));
+                }
               }}
             >
               <Download className="mr-1.5 h-4 w-4" /> Download PDF
             </Button>
             {!readOnly && (
               <>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setResultStatus(result.id, "review");
-                    toast.success("Saved as draft", { description: result.orderId });
-                  }}
-                >
+                <Button variant="outline" disabled={publishing} onClick={() => save(false)}>
                   Save draft
                 </Button>
                 <Button
                   className="bg-brand-green hover:bg-brand-green/90"
-                  disabled={publishing}
-                  onClick={async () => {
-                    setPublishing(true);
-                    try {
-                      // 1. Publish to Supabase
-                      await publishResult(result.id);
-
-                      // 2. Generate PDF blob and upload to storage
-                      const pdfOpts = {
-                        labName: "HealthProvida Laboratory",
-                        labAddress: "Lagos, Nigeria",
-                        scientistName: "Lab Scientist",
-                        verifiedAt: new Date().toLocaleDateString("en-NG"),
-                      };
-                      const pdfBlob = generateLabResultPdf(result, pdfOpts);
-                      const filename = `${result.sampleId}-${result.test.replace(/\s+/g, "-")}.pdf`;
-
-                      if (supabase) {
-                        const { error: uploadErr } = await supabase.storage
-                          .from("lab-results")
-                          .upload(filename, pdfBlob, {
-                            contentType: "application/pdf",
-                            upsert: true,
-                          });
-                        if (!uploadErr) {
-                          const { data: urlData } = supabase.storage
-                            .from("lab-results")
-                            .getPublicUrl(filename);
-                          if (urlData?.publicUrl) {
-                            await supabase
-                              .from("lab_results")
-                              .update({ report_url: urlData.publicUrl })
-                              .eq("id", result.id);
-                          }
-                        }
-                      }
-
-                      // 3. Update local state
-                      setResultStatus(result.id, "published");
-                      pushActivity({
-                        title: "Result published to Health Provida",
-                        meta: `${result.orderId} · just now`,
-                        type: "success",
-                      });
-                      toast.success("Result published", {
-                        description: `${result.patientName} has been notified`,
-                      });
-                    } catch (err) {
-                      console.error("Publish error:", err);
-                      toast.error("Failed to publish", {
-                        description: "Please try again",
-                      });
-                    } finally {
-                      setPublishing(false);
-                    }
-                  }}
+                  disabled={publishing || !["lab_admin", "lab_scientist"].includes(staffRole ?? "")}
+                  onClick={() => save(true)}
                 >
                   {publishing && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                  Publish result
+                  Publish &amp; generate PDF
                 </Button>
               </>
             )}
@@ -156,14 +162,30 @@ export default function ResultDetail() {
               </thead>
               <tbody className="divide-y divide-border">
                 {result.rows.map((row, i) => (
-                  <tr key={row.analyte}>
-                    <td className="px-5 py-3 text-foreground">{row.analyte}</td>
+                  <tr key={i}>
+                    <td className="px-5 py-3 text-foreground">
+                      {readOnly ? (
+                        row.analyte
+                      ) : (
+                        <Input
+                          aria-label="Analyte"
+                          value={row.analyte}
+                          onChange={(e) =>
+                            updateResult({
+                              rows: result.rows.map((r, n) =>
+                                n === i ? { ...r, analyte: e.target.value } : r,
+                              ),
+                            })
+                          }
+                        />
+                      )}
+                    </td>
                     <td className="px-5 py-3">
                       <Input
                         value={row.value}
                         readOnly={readOnly}
                         onChange={(e) =>
-                          updateResult(result.id, {
+                          updateResult({
                             rows: result.rows.map((r, idx) =>
                               idx === i ? { ...r, value: e.target.value } : r,
                             ),
@@ -172,17 +194,57 @@ export default function ResultDetail() {
                         className="h-9 w-40"
                       />
                     </td>
-                    <td className="px-5 py-3 text-muted-foreground">{row.range}</td>
+                    <td className="px-5 py-3 text-muted-foreground">
+                      {readOnly ? (
+                        row.range
+                      ) : (
+                        <Input
+                          aria-label="Reference range"
+                          value={row.range}
+                          onChange={(e) =>
+                            updateResult({
+                              rows: result.rows.map((r, n) =>
+                                n === i ? { ...r, range: e.target.value } : r,
+                              ),
+                            })
+                          }
+                        />
+                      )}
+                    </td>
                     <td className="px-5 py-3">
-                      <StatusBadge
-                        status={row.flag === "Normal" ? "completed" : "review"}
-                        label={row.flag}
-                      />
+                      <select
+                        aria-label="Result flag"
+                        disabled={readOnly}
+                        value={row.flag}
+                        onChange={(e) =>
+                          updateResult({
+                            rows: result.rows.map((r, n) =>
+                              n === i ? { ...r, flag: e.target.value as typeof row.flag } : r,
+                            ),
+                          })
+                        }
+                      >
+                        {["Normal", "Low", "High", "Critical"].map((flag) => (
+                          <option key={flag}>{flag}</option>
+                        ))}
+                      </select>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {!readOnly && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  updateResult({
+                    rows: [...result.rows, { analyte: "", value: "", range: "", flag: "Normal" }],
+                  })
+                }
+              >
+                Add analyte
+              </Button>
+            )}
           </div>
         </Surface>
 
@@ -193,7 +255,7 @@ export default function ResultDetail() {
                 value={result.summary}
                 readOnly={readOnly}
                 placeholder="Short summary of findings"
-                onChange={(e) => updateResult(result.id, { summary: e.target.value })}
+                onChange={(e) => updateResult({ summary: e.target.value })}
                 rows={4}
               />
             </div>
@@ -204,7 +266,7 @@ export default function ResultDetail() {
                 value={result.comment}
                 readOnly={readOnly}
                 placeholder="Pathologist comment"
-                onChange={(e) => updateResult(result.id, { comment: e.target.value })}
+                onChange={(e) => updateResult({ comment: e.target.value })}
                 rows={5}
               />
             </div>

@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Star, ArrowLeft, Loader2, PenLine, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -335,7 +336,7 @@ export default function WriteReviewPage() {
         {/* Clinic Context Card */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6 mb-6 flex items-center gap-4">
           <div className="w-16 h-16 md:w-20 md:h-20 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-            <img
+            <ResponsiveImage
               src={clinic.image_src}
               alt={clinic.practitioner_name}
               className="w-full h-full object-cover"

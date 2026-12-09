@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { Download, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -25,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { providers as mockProviders } from "@/lib/mock-data";
 import { fetchProviders } from "@/lib/supabase-queries";
 
 const ALL = "All";
@@ -41,7 +39,7 @@ export default function ProvidersIndex() {
     queryFn: fetchProviders,
   });
 
-  const providers = data && data.length > 0 ? data : mockProviders;
+  const providers = data ?? [];
 
   const states = useMemo(
     () => [ALL, ...Array.from(new Set(providers.map((p) => p.state))).sort()],
@@ -69,7 +67,16 @@ export default function ProvidersIndex() {
         actions={
           <Button
             variant="outline"
-            onClick={() => toast.success(`Exported ${rows.length} facilities to CSV`)}
+            onClick={() => {
+              const fields = [["Facility","City","State","Status","Verification"], ...rows.map(p => [p.name,p.city,p.state,p.status,p.verification])];
+              const csv = fields.map(row => row.map(value => '"' + value.replace(/^[=+@-]/, "'$&").replaceAll('"','""') + '"').join(",")).join("\r\n");
+              const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "facilities.csv";
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}
           >
             <Download className="mr-2 h-4 w-4" />
             Export

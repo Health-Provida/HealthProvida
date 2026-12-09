@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect } from 'react';
 import { Star, MapPin, Phone, Clock, Heart, X, Calendar, Shield, Stethoscope } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -10,26 +11,26 @@ import { getClinicUrl } from '@/utils/slugUtils';
 // You'll need to export clinicsData from your ClinicGrid.jsx file
 
 // Import your images
-import imageone from '../components/ui/imageone.png'
-import imagetwo from '../components/ui/imagetwo.png'
-import imagethree from '../components/ui/imagethree.png'
-import imagefour from '../components/ui/imagefour.png'
-import imagefive from '../components/ui/imagefive.png'
-import imagesix from '../components/ui/imagesix.png'
-import imageseven from '../components/ui/imageseven.png'
-import imageeight from '../components/ui/imageeight.png'
-import imagenine from '../components/ui/imagenine.png'
+import imageone from '../components/ui/imageone.webp'
+import imagetwo from '../components/ui/imagetwo.webp'
+import imagethree from '../components/ui/imagethree.webp'
+import imagefour from '../components/ui/imagefour.webp'
+import imagefive from '../components/ui/imagefive.webp'
+import imagesix from '../components/ui/imagesix.webp'
+import imageseven from '../components/ui/imageseven.webp'
+import imageeight from '../components/ui/imageeight.webp'
+import imagenine from '../components/ui/imagenine.webp'
 
-import imgGeneralWard from '../assets/gallery/general_patient_ward_1777236735231.png';
-import imgIcuWard from '../assets/gallery/hospital_icu_ward_1777237063443.png';
-import imgMaternity from '../assets/gallery/maternity_delivery_room_1777237046917.png';
-import imgReception from '../assets/gallery/modern_hospital_reception_1777236657236.png';
-import imgOperatingTheater from '../assets/gallery/modern_operating_theater_1777236986447.png';
-import imgPrivateRoom from '../assets/gallery/private_patient_room_1777236673043.png';
-import imgNationalCancerInstitute from '../assets/gallery/national-cancer-institute-aelk4Tn0vlI-unsplash.jpg';
-import imgOutpatientArea from '../assets/gallery/outpatient_area.jpg';
-import imgPhlebotomyRoom from '../assets/gallery/phlebotomy_room.jpg';
-import imgSemiPrivateWard from '../assets/gallery/semi_private_ward.jpg';
+import imgGeneralWard from '../assets/gallery/general_patient_ward_1777236735231.webp';
+import imgIcuWard from '../assets/gallery/hospital_icu_ward_1777237063443.webp';
+import imgMaternity from '../assets/gallery/maternity_delivery_room_1777237046917.webp';
+import imgReception from '../assets/gallery/modern_hospital_reception_1777236657236.webp';
+import imgOperatingTheater from '../assets/gallery/modern_operating_theater_1777236986447.webp';
+import imgPrivateRoom from '../assets/gallery/private_patient_room_1777236673043.webp';
+import imgNationalCancerInstitute from '../assets/gallery/national-cancer-institute-aelk4Tn0vlI-unsplash.webp';
+import imgOutpatientArea from '../assets/gallery/outpatient_area.webp';
+import imgPhlebotomyRoom from '../assets/gallery/phlebotomy_room.webp';
+import imgSemiPrivateWard from '../assets/gallery/semi_private_ward.webp';
 
 // To avoid hitting rate limits, using realistic unsplash placeholder images to supplement the generated ones.
 export const commonGallery = [
@@ -415,7 +416,7 @@ function ClinicDialog({ clinic, isOpen, onClose }) {
       >
         <div className="bg-white border-b border-gray-200 p-4 sm:p-6 flex items-start justify-between gap-3 flex-shrink-0">
           <div className="flex gap-3 sm:gap-4 flex-1 min-w-0">
-            <img
+            <ResponsiveImage
               src={clinic.image_src}
               alt={clinic.practitioner_name}
               className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover flex-shrink-0"
@@ -579,7 +580,7 @@ function ClinicCard({ clinic, onClick }) {
       className="bg-white rounded-2xl sm:rounded-3xl shadow-sm hover:shadow-md transition-all duration-300 p-3.5 sm:p-4 md:p-5 cursor-pointer border border-gray-100 flex flex-row gap-3.5 sm:gap-5 md:gap-6 items-center"
     >
       <div className="relative w-32 h-32 sm:w-44 sm:h-44 md:w-52 md:h-52 lg:w-56 lg:h-56 aspect-square rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden flex-shrink-0 bg-gradient-to-br from-blue-100 to-green-100">
-        <img
+        <ResponsiveImage
           className="w-full h-full object-cover"
           alt={`${clinic.practitioner_name} medical facility`}
           src={clinic.image_src}

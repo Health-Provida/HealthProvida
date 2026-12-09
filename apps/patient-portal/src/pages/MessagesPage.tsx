@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * MessagesPage.jsx
  * ──────────────────────────────────────────────────────────────
@@ -75,7 +76,7 @@ function ConversationItem({ conversation, isActive, onClick }) {
         {/* Avatar */}
         <div className="w-11 h-11 rounded-xl overflow-hidden bg-gradient-to-br from-blue-500 to-teal-500 flex items-center justify-center flex-shrink-0 shadow-sm ring-1 ring-white">
           {conversation.clinicImage ? (
-            <img
+            <ResponsiveImage
               src={conversation.clinicImage}
               alt={conversation.clinicName}
               className="w-full h-full object-cover"
@@ -518,7 +519,7 @@ export default function MessagesPage() {
                       {/* Clinic avatar */}
                       <div className="w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-blue-500 to-teal-500 flex items-center justify-center flex-shrink-0 shadow-sm">
                         {activeConv.clinicImage ? (
-                          <img
+                          <ResponsiveImage
                             src={activeConv.clinicImage}
                             alt={activeConv.clinicName}
                             className="w-full h-full object-cover"

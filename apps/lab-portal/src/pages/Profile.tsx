@@ -1,109 +1,96 @@
-import { BadgeCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { PageHeader, Surface } from "@/components/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { LAB_NAME } from "@/lib/lab-data";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 
 export default function Profile() {
+  const { labId, staffRole } = useAuth();
+  const profile = useQuery({
+    queryKey: ["lab-profile", labId],
+    queryFn: async () => {
+      const { data, error } = await supabase!
+        .from("lab_organizations")
+        .select(
+          "name,registration_number,phone,email,about,is_verified,lab_branches(id,name,address),lab_operating_hours(day,is_open,open_time,close_time)",
+        )
+        .eq("id", labId)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const org = profile.data;
   return (
     <AppShell>
-      <PageHeader
-        title="Laboratory profile"
-        subtitle="How your laboratory appears to patients and partners"
-        actions={
-          <Button
-            className="bg-brand-blue hover:bg-brand-blue/90"
-            onClick={() => toast.success("Profile saved", { description: LAB_NAME })}
-          >
-            Save changes
-          </Button>
-        }
-      />
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <PageHeader title="Laboratory profile" subtitle={org?.name ?? ""} />
+      {profile.isError && <p role="alert">Unable to load laboratory details.</p>}
+      {org && (
+        <div className="grid gap-6 lg:grid-cols-2">
           <Surface title="Laboratory details">
-            <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
-              <FormField label="Laboratory name" defaultValue={LAB_NAME} />
-              <FormField label="Registration number" defaultValue="MLSCN/LAG/2019/4471" />
-              <FormField label="Email" defaultValue="partners@meridiandiagnostics.ng" />
-              <FormField label="Phone" defaultValue="+234 812 004 5566" />
-              <div className="sm:col-span-2">
-                <Label className="text-[13px]">About</Label>
-                <Textarea
-                  className="mt-1.5"
-                  rows={4}
-                  defaultValue="Meridian Diagnostic Centre is an ISO 15189 accredited laboratory network in Lagos offering haematology, chemistry, serology and molecular diagnostics with same-day home sample collection."
-                />
-              </div>
-            </div>
-          </Surface>
-
-          <Surface title="Branches">
-            <ul className="divide-y divide-border">
-              {[
-                { name: "Meridian Ikeja Branch", address: "42 Awolowo Way, Ikeja, Lagos" },
-                { name: "Meridian Lekki Branch", address: "7B Admiralty Way, Lekki Phase 1, Lagos" },
-                {
-                  name: "Meridian Victoria Island",
-                  address: "18 Adeola Odeku Street, Victoria Island, Lagos",
-                },
-              ].map((b) => (
-                <li key={b.name} className="flex items-center justify-between px-5 py-3.5">
-                  <div>
-                    <p className="text-[14px] font-medium text-foreground">{b.name}</p>
-                    <p className="text-[12.5px] text-muted-foreground">{b.address}</p>
-                  </div>
-                  <Button variant="ghost" size="sm" onClick={() => toast("Edit branch (demo)")}>
-                    Edit
-                  </Button>
-                </li>
+            <form
+              className="space-y-3 p-5"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const fields = Object.fromEntries(new FormData(event.currentTarget));
+                const { error } = await supabase!
+                  .from("lab_organizations")
+                  .update(fields)
+                  .eq("id", labId)
+                  .select("id")
+                  .single();
+                if (error) toast.error(error.message);
+                else {
+                  await profile.refetch();
+                  toast.success("Laboratory profile saved");
+                }
+              }}
+            >
+              {(
+                [
+                  ["name", "Laboratory name"],
+                  ["registration_number", "Registration number"],
+                  ["email", "Email"],
+                  ["phone", "Phone"],
+                  ["about", "About"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="block">
+                  {label}
+                  <Input
+                    name={key}
+                    required={key === "name"}
+                    type={key === "email" ? "email" : "text"}
+                    defaultValue={org[key] ?? ""}
+                    readOnly={staffRole !== "lab_admin"}
+                  />
+                </label>
               ))}
-            </ul>
+              <p>{org.is_verified ? "Verified laboratory" : "Awaiting verification"}</p>
+              {staffRole === "lab_admin" && <Button>Save changes</Button>}
+            </form>
           </Surface>
-        </div>
-
-        <div className="space-y-6">
-          <Surface title="Verification">
-            <div className="px-5 py-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-green/25 bg-tint-green px-2.5 py-1 text-[12px] font-medium text-brand-green">
-                <BadgeCheck className="h-3.5 w-3.5" /> Verified Laboratory
-              </span>
-              <p className="mt-3 text-[13px] text-muted-foreground">
-                Accreditation: ISO 15189:2022 · Verified by Health Provida on 12 March 2026.
-              </p>
-            </div>
-          </Surface>
-
-          <Surface title="Operating hours">
-            <ul className="divide-y divide-border text-[13.5px]">
-              {[
-                ["Monday – Friday", "07:00 – 19:00"],
-                ["Saturday", "08:00 – 16:00"],
-                ["Sunday", "Closed"],
-              ].map(([day, hours]) => (
-                <li key={day} className="flex justify-between px-5 py-3">
-                  <span className="text-muted-foreground">{day}</span>
-                  <span className="text-foreground">{hours}</span>
-                </li>
+          <div className="space-y-6">
+            <Surface title="Branches">
+              {org.lab_branches.map((b) => (
+                <p key={b.id} className="p-4">
+                  {b.name} · {b.address}
+                </p>
               ))}
-            </ul>
-          </Surface>
+            </Surface>
+            <Surface title="Operating hours">
+              {org.lab_operating_hours.map((h) => (
+                <p key={h.day} className="p-2">
+                  {h.day} · {h.is_open ? [h.open_time, h.close_time].join(" – ") : "Closed"}
+                </p>
+              ))}
+            </Surface>
+          </div>
         </div>
-      </div>
+      )}
     </AppShell>
-  );
-}
-
-function FormField({ label, defaultValue }: { label: string; defaultValue: string }) {
-  return (
-    <div>
-      <Label className="text-[13px]">{label}</Label>
-      <Input className="mt-1.5" defaultValue={defaultValue} />
-    </div>
   );
 }

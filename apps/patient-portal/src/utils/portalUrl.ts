@@ -1,0 +1,8 @@
+const devPorts = { provider: 5175, admin: 5176, lab: 5174 };
+
+export function portalUrl(portal: keyof typeof devPorts) {
+  const origin = import.meta.env.DEV
+    ? `${window.location.protocol}//${window.location.hostname}:${devPorts[portal]}`
+    : window.location.origin;
+  return `${origin}/${portal}`;
+}

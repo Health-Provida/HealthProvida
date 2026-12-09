@@ -1,0 +1,11 @@
+[functions.paystack-webhook]
+verify_jwt = false
+
+[functions.deliver-notices]
+verify_jwt = false
+
+[functions.send-email]
+verify_jwt = false
+
+[functions.send-sms]
+verify_jwt = false

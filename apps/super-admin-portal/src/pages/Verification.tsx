@@ -1,3 +1,5 @@
+import ProviderApplications from "./ProviderApplications";
+import LabApplications from "./LabApplications";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,14 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { providers as mockProviders } from "@/lib/mock-data";
 import {
   fetchPendingProviders,
   updateProviderVerification,
 } from "@/lib/supabase-queries";
 import type { VerificationStatus } from "@/lib/types";
 
-const QUEUE_STATES: VerificationStatus[] = ["Submitted", "Under Review", "Changes Required"];
 
 export default function Verification() {
   const queryClient = useQueryClient();
@@ -30,10 +30,7 @@ export default function Verification() {
     queryFn: fetchPendingProviders,
   });
 
-  const fallbackQueue = mockProviders.filter((p) =>
-    QUEUE_STATES.includes(p.verification),
-  );
-  const queue = data && data.length > 0 ? data : fallbackQueue;
+  const queue = data ?? [];
 
   const selected = queue.find((p) => p.id === selectedId) ?? queue[0];
 
@@ -106,6 +103,8 @@ export default function Verification() {
         description={`${queue.length} facilities awaiting a governance decision. Review documents, photographs and HMO desk readiness.`}
       />
 
+      <ProviderApplications />
+      <LabApplications />
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <Card>
           <CardHeader className="pb-2">

@@ -1,3 +1,4 @@
+import ResponsiveImage from "@/components/ResponsiveImage";
 /**
  * EmergencyAEPage.jsx
  * ──────────────────────────────────────────────────────────────
@@ -103,6 +104,10 @@ export default function EmergencyAEPage() {
       <Helmet>
         <title>Emergency — A&E | {clinic?.practitioner_name || 'Hospital'} | HealthProvida</title>
         <meta name="description" content="Emergency A&E information and contact details." />
+      <meta property="og:type" content="website" />
+        <meta property="og:title" content={'Emergency care at ' + (clinic?.practitioner_name || 'hospital') + ' | HealthProvida'} />
+        <meta property="og:description" content="Emergency A&E information and contact details." />
+        <meta property="og:url" content={window.location.origin + window.location.pathname} />
       </Helmet>
 
       <div className="min-h-screen bg-gradient-to-br from-red-50 via-white to-orange-50/80">
@@ -163,7 +168,7 @@ export default function EmergencyAEPage() {
             >
               <div className="flex items-start gap-4">
                 {clinic.image_src && (
-                  <img
+                  <ResponsiveImage
                     src={clinic.image_src}
                     alt=""
                     className="w-14 h-14 rounded-xl object-cover flex-shrink-0 ring-2 ring-red-100"
