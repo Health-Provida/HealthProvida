@@ -10,3 +10,4 @@ for (const [name, app] of Object.entries({
   await cp(`apps/${app}/dist`, `dist/_portals/${name}`, { recursive: true });
 }
 await cp("apps/hmo/index.html", "dist/_portals/hmo/index.html");
+await cp("dist/_portals/patient/index.html", "dist/index.html");
