@@ -34,7 +34,7 @@ function toRad(degrees) {
  * @param {number} lng2 - Longitude of point B
  * @returns {number} Distance in kilometers (rounded to 1 decimal)
  */
-export function haversineDistance(lat1, lng1, lat2, lng2) {
+export function haversineDistance(lat1, lng1, lat2, lng2, rounded = true) {
   const dLat = toRad(lat2 - lat1);
   const dLng = toRad(lng2 - lng1);
 
@@ -48,7 +48,7 @@ export function haversineDistance(lat1, lng1, lat2, lng2) {
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   const distance = EARTH_RADIUS_KM * c;
 
-  return Math.round(distance * 10) / 10;
+  return rounded ? Math.round(distance * 10) / 10 : distance;
 }
 
 /**

@@ -16,9 +16,8 @@
 import { haversineDistance } from './haversine';
 import { resolveAbujaLocation, addressMatchesLocation } from './abujaLocations';
 import {
-  findSpecialtyByAlias,
-  findSpecialtiesByPartialMatch,
-  getExpandedSearchTerms,
+  SPECIALTIES,
+  CARE_SERVICES,
   PROVIDER_TYPE_SYNONYMS,
 } from './healthcareSearchDictionary';
 
@@ -35,277 +34,136 @@ import {
  */
 export function normalizeQuery(raw: string | null | undefined): string {
   if (!raw) return '';
-  return raw
-    .toLowerCase()
-    .trim()
-    .replace(/[''`]/g, "'")     // normalize quotes
-    .replace(/[^\w\s'&/-]/g, '') // strip special chars except useful ones
-    .replace(/\s+/g, ' ')       // collapse whitespace
-    .trim();
+  return raw.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
+    .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-// ═════════════════════════════════════════════════════════════
-//  SEARCH INTENT RESOLUTION
-// ═════════════════════════════════════════════════════════════
-
-export interface SearchIntent {
-  originalQuery: string;
-  normalizedQuery: string;
-  searchTerms: string[];
-  intentType: 'specialty' | 'provider_type' | 'general';
-  resolvedSpecialty: string | null;
-}
-
-/**
- * Resolve a user's query into a structured search intent.
- *
- * @param {string} rawQuery
- * @returns {{
- *   originalQuery: string,
- *   normalizedQuery: string,
- *   searchTerms: string[],
- *   intentType: 'specialty' | 'provider_type' | 'general',
- *   resolvedSpecialty: string | null
- * }}
- */
-export function resolveSearchIntent(rawQuery: string): SearchIntent {
-  const normalized = normalizeQuery(rawQuery);
-  const result: SearchIntent = {
-    originalQuery: rawQuery,
-    normalizedQuery: normalized,
-    searchTerms: [normalized],
-    intentType: 'general',
-    resolvedSpecialty: null,
-  };
-
-  if (!normalized) return result;
-
-  // 1. Try exact specialty alias match
-  const exactSpec = findSpecialtyByAlias(normalized);
-  if (exactSpec) {
-    result.intentType = 'specialty';
-    result.resolvedSpecialty = exactSpec.canonical;
-    result.searchTerms = [...new Set([...exactSpec.matchTerms, normalized])];
-    return result;
-  }
-
-  // 2. Try provider type synonym match
-  for (const [type, synonyms] of Object.entries(PROVIDER_TYPE_SYNONYMS)) {
-    if (synonyms.some((s) => s === normalized || normalized.includes(s))) {
-      result.intentType = 'provider_type';
-      result.searchTerms = [...new Set([type, ...synonyms, normalized])];
-      return result;
-    }
-  }
-
-  // 3. Try partial specialty match
-  const partialMatches = findSpecialtiesByPartialMatch(normalized) as Array<{
-    canonical: string;
-    matchTerms: string[];
-  }>;
-  if (partialMatches.length > 0) {
-    result.intentType = 'specialty';
-    result.resolvedSpecialty = partialMatches[0].canonical;
-    const terms = new Set<string>([normalized]);
-    partialMatches.forEach((spec) => {
-      spec.matchTerms.forEach((t: string) => terms.add(t));
-    });
-    result.searchTerms = Array.from(terms);
-    return result;
-  }
-
-  // 4. Also expand using the dictionary (catches multi-word partial matches)
-  const expanded = getExpandedSearchTerms(normalized);
-  if (expanded.length > 1) {
-    result.searchTerms = expanded;
-    result.intentType = 'specialty';
-  }
-
-  return result;
-}
-
-// ═════════════════════════════════════════════════════════════
-//  FUZZY MATCHING
-// ═════════════════════════════════════════════════════════════
-
-/**
- * Simple similarity score between two strings (0–1).
- * Uses bigram overlap — fast, good enough for typo tolerance.
- *
- * @param {string} a
- * @param {string} b
- * @returns {number} 0–1 similarity score
- */
-function bigramSimilarity(a: string, b: string): number {
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-
-  const bigrams = (str: string): Set<string> => {
-    const result = new Set<string>();
-    for (let i = 0; i < str.length - 1; i++) {
-      result.add(str.slice(i, i + 2));
-    }
-    return result;
-  };
-
-  const setA = bigrams(a.toLowerCase());
-  const setB = bigrams(b.toLowerCase());
-  if (setA.size === 0 || setB.size === 0) return 0;
-
-  let intersection = 0;
-  for (const bg of setA) {
-    if (setB.has(bg)) intersection++;
-  }
-
-  return (2 * intersection) / (setA.size + setB.size);
-}
-
-/**
- * Check whether a text contains any of the given search terms.
- * Returns the best match score (0–1).
- *
- * @param {string} text
- * @param {string[]} searchTerms
- * @returns {{ score: number, matched: boolean }}
- */
-function matchTermsAgainstText(
-  text: string | null | undefined,
-  searchTerms: string[]
-): { score: number; matched: boolean } {
-  if (!text || !searchTerms.length) return { score: 0, matched: false };
-  const lower = text.toLowerCase();
-
-  let bestScore = 0;
-
-  for (const term of searchTerms) {
-    // Exact substring match
-    if (lower.includes(term)) {
-      const exactness = term.length / lower.length;
-      bestScore = Math.max(bestScore, 0.7 + (exactness * 0.3));
-      continue;
-    }
-
-    // Word-level matching
-    const words = lower.split(/[\s,./\\-]+/).filter(Boolean);
-    for (const word of words) {
-      if (word === term) {
-        bestScore = Math.max(bestScore, 0.9);
-      } else if (word.startsWith(term) || term.startsWith(word)) {
-        bestScore = Math.max(bestScore, 0.6);
-      } else {
-        // Fuzzy match for typo tolerance
-        const sim = bigramSimilarity(word, term);
-        if (sim > 0.6) {
-          bestScore = Math.max(bestScore, sim * 0.5);
-        }
+// Values over two are equivalent for search. Only compute the diagonal band
+// reachable in two edits, keeping one extra row for adjacent transpositions.
+export function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => Math.min(i, 3));
+  let older = previous.slice();
+  let current = previous.slice();
+  for (let i = 1; i <= a.length; i++) {
+    const start = Math.max(1, i - 2);
+    const end = Math.min(b.length, i + 2);
+    current[0] = Math.min(i, 3);
+    if (start > 1) current[start - 1] = 3;
+    for (let j = start; j <= end; j++) {
+      current[j] = Math.min(3, previous[j] + 1, current[j - 1] + 1,
+        previous[j - 1] + Number(a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        current[j] = Math.min(current[j], older[j - 2] + 1);
       }
     }
+    if (end < b.length) current[end + 1] = 3;
+    [older, previous, current] = [previous, current, older];
   }
-
-  return { score: bestScore, matched: bestScore > 0 };
+  return previous[b.length];
 }
 
-/**
- * Check whether any item in an array matches the search terms.
- *
- * @param {string[]} items
- * @param {string[]} searchTerms
- * @returns {{ score: number, matched: boolean }}
- */
-function matchTermsAgainstArray(
-  items: string[] | null | undefined,
-  searchTerms: string[]
-): { score: number; matched: boolean } {
-  if (!items || !items.length || !searchTerms.length) return { score: 0, matched: false };
+const concepts = [
+  ...CARE_SERVICES.map(service => ({ type: 'service' as const, ...service })),
+  ...SPECIALTIES.map(spec => ({ type: 'specialty' as const, ...spec })),
+  ...Object.entries(PROVIDER_TYPE_SYNONYMS).map(([canonical, aliases]) => ({
+    type: 'provider_type' as const, canonical, aliases, matchTerms: aliases,
+  })),
+].map(concept => ({
+  ...concept,
+  aliases: [concept.canonical, ...concept.aliases].map(normalizeQuery),
+  matchTerms: concept.matchTerms.map(normalizeQuery),
+}));
 
-  let bestScore = 0;
-  for (const item of items) {
-    const result = matchTermsAgainstText(item, searchTerms);
-    if (result.score > bestScore) bestScore = result.score;
+export function resolveSearchIntent(raw: string) {
+  const q = normalizeQuery(raw);
+  let distance = 3;
+  let match: typeof concepts[number] | undefined;
+  for (const concept of concepts) {
+    for (const alias of concept.aliases) {
+      const edits = editDistance(q, alias);
+      if (edits < distance && q) {
+        distance = edits;
+        match = concept;
+      }
+    }
+    if (distance === 0) break;
   }
-
-  return { score: bestScore, matched: bestScore > 0 };
+  return {
+    normalizedQuery: q,
+    intentType: match?.type ?? 'general' as const,
+    resolvedSpecialty: match?.type === 'specialty' ? match.canonical : null,
+    searchTerms: match?.matchTerms ?? [q],
+    match, distance,
+  };
 }
 
-// ═════════════════════════════════════════════════════════════
-//  QUERY RELEVANCE SCORING
-// ═════════════════════════════════════════════════════════════
+function containsPhrase(value: string, phrase: string) {
+  return phrase.length > 0 && (' ' + value + ' ').includes(' ' + phrase + ' ');
+}
 
-// Scoring weights for different provider fields
-const WEIGHTS = {
-  exactName: 100,     // provider name exactly matches query
-  namePartial: 60,    // provider name partially contains query
-  specialty: 85,      // specialty field matches
-  practiceType: 70,   // practice_type matches
-  tags: 50,           // tags match
-  category: 40,       // practitioner_category matches
-  address: 15,        // address matches (low — mostly for location)
-};
+function indexClinic(clinic: any) {
+  const name = normalizeQuery(clinic.practitioner_name);
+  const care: string[] = [...(clinic.specialties ?? []), ...(clinic.tags ?? []),
+    ...(clinic.offerings ?? []).flatMap(o => [o.name, ...(o.specialties ?? [])])];
+  const fields = [...care, clinic.practice_type, clinic.practitioner_category].filter(Boolean);
+  const entries = fields.map(label => ({ label, value: normalizeQuery(label) }));
+  return { name, nameWords: name.split(' '), entries };
+}
 
-/**
- * Calculate how well a clinic matches the user's search query.
- *
- * @param {Object} clinic — shaped clinic object
- * @param {string[]} searchTerms — expanded search terms
- * @param {string} originalQuery — raw user query (for exact match bonus)
- * @returns {number} 0–100 relevance score
- */
-export function calculateQueryScore(
-  clinic: any,
-  searchTerms: string[],
-  originalQuery?: string
-): number {
-  if (!searchTerms.length) return 0;
+const directoryIndex = new WeakMap<object, ReturnType<typeof indexClinic>>();
 
-  let totalScore = 0;
-  const oq = (originalQuery || '').toLowerCase().trim();
+export function matchClinic(clinic: any, intent: ReturnType<typeof resolveSearchIntent>) {
+  const q = intent.normalizedQuery;
+  if (!q) return { score: 0, label: null };
+  let indexed = directoryIndex.get(clinic);
+  if (!indexed) {
+    indexed = indexClinic(clinic);
+    directoryIndex.set(clinic, indexed);
+  }
+  const { name, nameWords, entries } = indexed;
+  const concept = intent.match;
+  if (q === name) return { score: 120, label: null };
 
-  // ── Exact name match (highest priority) ──────────────────
-  const clinicName = (clinic.practitioner_name || '').toLowerCase();
-  if (oq && clinicName === oq) {
-    totalScore += WEIGHTS.exactName;
-  } else if (oq && clinicName.includes(oq)) {
-    totalScore += WEIGHTS.namePartial;
-  } else {
-    const nameResult = matchTermsAgainstText(clinic.practitioner_name, searchTerms);
-    if (nameResult.matched) {
-      totalScore += nameResult.score * WEIGHTS.namePartial;
+  if (concept?.type === 'service') {
+    const listed = entries.find(e => concept.aliases.some(alias => containsPhrase(e.value, alias)));
+    // Older directory records list modality-specific equipment under the
+    // department offering it. Generic ultrasound or maternity alone is insufficient.
+    const equipment = (clinic.equipment ?? []).find((item: string) =>
+      containsPhrase(normalizeQuery(item), normalizeQuery(concept.canonical)));
+    const department = entries.some(e => containsPhrase(e.value, 'obstetrics'));
+    if (listed || (department && equipment)) {
+      return { score: 105 - intent.distance, label: concept.canonical };
+    }
+    return { score: 0, label: null };
+  }
+
+  const exact = entries.find(e => e.value === q);
+  if (exact) return { score: 105, label: exact.label };
+  if (name.includes(q)) return { score: 98, label: null };
+  const nameDistance = editDistance(q, name);
+  if (nameDistance <= 2) return { score: 96 - nameDistance, label: null };
+  const partial = entries.find(e => containsPhrase(e.value, q));
+  if (partial) return { score: 90, label: partial.label };
+  if (concept) {
+    const matched = entries.find(e => concept.matchTerms.some(term => containsPhrase(e.value, term)));
+    if (matched) return { score: 85 - intent.distance * 5, label: matched.label };
+  }
+  if (q.length >= 3 && nameWords.some(word => editDistance(q, word) <= 2)) {
+    return { score: 75, label: null };
+  }
+  let score = 0;
+  let label: string | null = null;
+  for (const entry of entries) {
+    const distance = editDistance(q, entry.value);
+    if (distance <= 2 && 80 - distance > score) {
+      score = 80 - distance;
+      label = entry.label;
     }
   }
-
-  // ── Specialty match ──────────────────────────────────────
-  const specResult = matchTermsAgainstArray(clinic.specialties, searchTerms);
-  if (specResult.matched) {
-    totalScore += specResult.score * WEIGHTS.specialty;
-  }
-
-  // ── Practice type match ──────────────────────────────────
-  const typeResult = matchTermsAgainstText(clinic.practice_type, searchTerms);
-  if (typeResult.matched) {
-    totalScore += typeResult.score * WEIGHTS.practiceType;
-  }
-
-  // ── Tags match ───────────────────────────────────────────
-  const tagsResult = matchTermsAgainstArray(clinic.tags, searchTerms);
-  if (tagsResult.matched) {
-    totalScore += tagsResult.score * WEIGHTS.tags;
-  }
-
-  // ── Category match ───────────────────────────────────────
-  const catResult = matchTermsAgainstText(clinic.practitioner_category, searchTerms);
-  if (catResult.matched) {
-    totalScore += catResult.score * WEIGHTS.category;
-  }
-
-  // ── Address match (low weight — mostly caught by location scoring)
-  const addrResult = matchTermsAgainstText(clinic.address, searchTerms);
-  if (addrResult.matched) {
-    totalScore += addrResult.score * WEIGHTS.address;
-  }
-
-  // Normalize to 0–100 range
-  // Max possible is roughly 100+85+70+50+40+15 = 360
-  return Math.min(100, (totalScore / 360) * 100);
+  if (!score && !concept && normalizeQuery(clinic.address).includes(q)) score = 15;
+  return { score, label };
 }
 
 // ═════════════════════════════════════════════════════════════
@@ -400,7 +258,7 @@ export function calculateLocationScore(
 export interface SearchMeta {
   originalQuery: string;
   resolvedSpecialty: string | null;
-  intentType: 'specialty' | 'provider_type' | 'general';
+  intentType: 'specialty' | 'service' | 'provider_type' | 'general';
   searchTerms: string[];
   hasExactLocationMatches: boolean;
   expandedToNearby: boolean;
@@ -443,26 +301,18 @@ export function searchProviders(
   const hasLocation = trimmedLocation.length > 0 && trimmedLocation !== 'Current Location';
 
   // ── Resolve search intent ────────────────────────────────
-  const intent: SearchIntent = hasQuery ? resolveSearchIntent(query!) : {
-    originalQuery: '',
-    normalizedQuery: '',
-    searchTerms: [],
-    intentType: 'general',
-    resolvedSpecialty: null,
-  };
+  const intent = resolveSearchIntent(query ?? '');
 
   // ── Resolve location ─────────────────────────────────────
   const resolvedLoc = hasLocation ? resolveAbujaLocation(trimmedLocation) : null;
 
   // ── Score every clinic ───────────────────────────────────
   let exactLocationMatchCount = 0;
-  let queryMatchCount = 0;
+
 
   const scored = clinics.map((clinic) => {
     // Query score (0–100)
-    const queryScore = hasQuery
-      ? calculateQueryScore(clinic, intent.searchTerms, intent.originalQuery)
-      : 0;
+    const { score: queryScore, label } = matchClinic(clinic, intent);
 
     // Location score (0–100)
     const locResult = hasLocation
@@ -470,8 +320,7 @@ export function searchProviders(
       : { score: 100, distanceKm: null, tier: 'none' };
 
     // Track stats
-    if (queryScore > 0) queryMatchCount++;
-    if (locResult.tier === 'exact' || locResult.tier === 'very_near') {
+    if ((!hasQuery || queryScore > 0) && (locResult.tier === 'exact' || locResult.tier === 'very_near')) {
       exactLocationMatchCount++;
     }
 
@@ -494,6 +343,7 @@ export function searchProviders(
     return {
       ...clinic,
       _searchScore: compositeScore,
+      _matchedCare: label,
       _queryScore: queryScore,
       _locationScore: locResult.score,
       _distanceKm: locResult.distanceKm,
@@ -502,23 +352,7 @@ export function searchProviders(
   });
 
   // ── Filter: only keep clinics that match SOMETHING ───────
-  let results: any[];
-  if (hasQuery) {
-    // When there's a query, filter to clinics with non-zero query relevance
-    results = scored.filter((c) => c._queryScore > 0);
-
-    // If no results with query match, check for fuzzy/lenient matches
-    if (results.length === 0) {
-      // Try with a much lower threshold — catch fuzzy matches
-      results = scored.filter((c) => c._queryScore > 0 || c._searchScore > 5);
-    }
-  } else if (hasLocation) {
-    // Location-only search — show all, ranked by proximity
-    results = scored;
-  } else {
-    // No search at all — show everything
-    results = scored;
-  }
+  const results = hasQuery ? scored.filter(c => c._queryScore > 0) : scored;
 
   // ── Sort by composite score (descending) ─────────────────
   results.sort((a, b) => {

@@ -1,5 +1,5 @@
 import ResponsiveImage from "@/components/ResponsiveImage";
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Helmet } from 'react-helmet';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,19 +10,12 @@ import {
 import { useFavorites } from '@/context/FavoritesContext';
 import { useClinics } from '@/context/ClinicsContext';
 import { getClinicUrl } from '@/utils/slugUtils';
-import { availableHMOs } from '@/constants/hmos';
+import { defaultFilters, facetsFor, selectedFilters, directoryResults, type Facet } from '@/utils/directorySearch';
+import { localOrigins, geocodeAddress, requestDeviceOrigin, type Origin } from '@/utils/searchLocation';
+import { ABUJA_AREAS } from '@/utils/abujaLocations';
+import { haversineDistance } from '@/utils/haversine';
+import { supabase } from '@/utils/supabase';
 import { searchProviders } from '@/utils/searchEngine';
-
-// ── Helper: extract unique values from clinic array ──────────────────
-function extractUnique(clinics, key) {
-  const set = new Set<string>();
-  clinics.forEach(c => {
-    const arr = c[key];
-    if (Array.isArray(arr)) arr.forEach(v => set.add(v));
-    else if (typeof arr === 'string' && arr) set.add(arr);
-  });
-  return [...set].sort();
-}
 
 // ── Collapsible filter section ───────────────────────────────────────
 function FilterGroup({ title, icon: Icon, children, defaultOpen = true }) {
@@ -62,24 +55,6 @@ function FilterGroup({ title, icon: Icon, children, defaultOpen = true }) {
   );
 }
 
-// ── Checkbox item ────────────────────────────────────────────────────
-function CheckboxItem({ label, checked, onChange, count }) {
-  return (
-    <label className="flex items-center gap-2.5 py-1 px-1 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors group">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onChange}
-        className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
-      />
-      <span className="text-sm text-gray-700 flex-1 group-hover:text-gray-900 transition-colors">{label}</span>
-      {count !== undefined && (
-        <span className="text-xs text-gray-400 font-medium">{count}</span>
-      )}
-    </label>
-  );
-}
-
 // ── Search result card ───────────────────────────────────────────────
 function SearchResultCard({ clinic }) {
   const { toggleFavorite, isFavorite } = useFavorites();
@@ -88,7 +63,8 @@ function SearchResultCard({ clinic }) {
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 12 }}
+      data-distance-km={clinic._distanceKm ?? ''}
+      initial={false}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.3 }}
@@ -128,6 +104,9 @@ function SearchResultCard({ clinic }) {
             </button>
           </div>
 
+          {clinic._matchedCare && <p className="text-sm font-medium text-gray-800">{clinic._matchedCare}</p>}
+
+          {clinic._offering && <p className="text-sm">{clinic._offering.name}{clinic._offering.price != null && ' · ₦' + clinic._offering.price.toLocaleString('en-NG')}</p>}
           {/* Rating & distance */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs sm:text-sm text-gray-600">
             <div className="flex items-center">
@@ -137,7 +116,7 @@ function SearchResultCard({ clinic }) {
             </div>
             <div className="flex items-center">
               <MapPin className="w-4 h-4 text-gray-400 mr-1 flex-shrink-0" />
-              <span className="truncate">{clinic.distance_from_location}</span>
+              <span className="truncate">{clinic._distanceKm != null ? clinic._distanceKm.toFixed(1) + ' km' : 'Distance unavailable'}</span>
             </div>
           </div>
 
@@ -151,13 +130,13 @@ function SearchResultCard({ clinic }) {
               <Phone className="w-4 h-4 text-gray-400 mr-2 flex-shrink-0" />
               <span className="truncate">{clinic.phone}</span>
             </div>
-            {clinic.nextAvailable && (
+            {Number.isFinite(clinic._nextSlot) && (
               <div className="flex items-start sm:items-center flex-col sm:flex-row">
                 <div className="flex items-center">
                   <Clock className="w-4 h-4 text-gray-400 mr-2 flex-shrink-0" />
                   <span>Next available: </span>
                 </div>
-                <span className="text-green-600 font-medium sm:ml-1 mt-0.5 sm:mt-0">{clinic.nextAvailable}</span>
+                <span className="text-green-600 font-medium sm:ml-1 mt-0.5 sm:mt-0">{new Date(clinic._nextSlot).toLocaleString('en-NG', {timeZone:'Africa/Lagos', dateStyle:'medium', timeStyle:'short'})}</span>
               </div>
             )}
           </div>
@@ -204,339 +183,157 @@ function SearchResultCard({ clinic }) {
 // MAIN SEARCH PAGE
 // ═══════════════════════════════════════════════════════════════════════
 export default function SearchPage() {
+
   const [searchParams, setSearchParams] = useSearchParams();
-  const { clinics, loading, error } = useClinics();
-
-  // ── State ──────────────────────────────────────────────────────────
-  const initialQuery = searchParams.get('q') || '';
-  const initialLocation = searchParams.get('location') || '';
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [searchInput, setSearchInput] = useState(initialQuery);
-  const [locationQuery, setLocationQuery] = useState(initialLocation);
-  const [locationInput, setLocationInput] = useState(initialLocation);
-  const [selectedHMOs, setSelectedHMOs] = useState<string[]>([]);
-  const [selectedPracticeTypes, setSelectedPracticeTypes] = useState<string[]>([]);
-  const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
-  const [minRating, setMinRating] = useState(0);
-  const [maxDistance, setMaxDistance] = useState(0); // 0 = any
-  const [sortBy, setSortBy] = useState('relevance');
+  const { clinics, loading, error, refetch } = useClinics();
+  const searchQuery = searchParams.get('q') || '';
+  const locationQuery = searchParams.get('location') || '';
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  const [locationInput, setLocationInput] = useState(locationQuery);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
-  // Sync searchQuery, searchInput, and location from URL on mount / back-navigation
+  const [now, setNow] = useState(Date.now);
+  const [config, setConfig] = useState(defaultFilters);
+  const [message, setMessage] = useState('');
+  const [choices, setChoices] = useState<Origin[]>([]);
+  const [resolvedFor, setResolvedFor] = useState('');
+  const [deviceVersion, setDeviceVersion] = useState(0);
+  const [deviceError, setDeviceError] = useState('');
+  const deviceRequest = useRef(0);
+  const sortBy = searchParams.get('sort') || 'relevance';
+  const facets = useMemo(() => facetsFor(clinics, config), [clinics, config]);
+  const selected = selectedFilters(searchParams, facets);
   useEffect(() => {
-    const q = searchParams.get('q') || '';
-    const loc = searchParams.get('location') || '';
-    setSearchQuery(q);
-    setSearchInput(q);
-    setLocationQuery(loc);
-    setLocationInput(loc);
-  }, [searchParams]);
+    const refresh = () => { if (document.visibilityState === 'visible') void refetch(); };
+    const timer = window.setInterval(refresh,60000);
+    document.addEventListener('visibilitychange',refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange',refresh); };
+  }, [refetch]);
 
-  // Scroll to top on search query, filter, or sort change
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [searchQuery, locationQuery, selectedHMOs, selectedPracticeTypes, selectedSpecialties, minRating, maxDistance, sortBy]);
-
-  // ── Derived filter options ─────────────────────────────────────────
-  const practiceTypes = useMemo(() => extractUnique(clinics, 'practice_type'), [clinics]);
-  const specialties = useMemo(() => extractUnique(clinics, 'specialties'), [clinics]);
-
-  const distanceOptions = [
-    { label: 'Any distance', value: 0 },
-    { label: 'Within 5 km', value: 5 },
-    { label: 'Within 10 km', value: 10 },
-    { label: 'Within 15 km', value: 15 },
-    { label: 'Within 20 km', value: 20 },
-  ];
-
-  const ratingOptions = [
-    { label: 'Any rating', value: 0 },
-    { label: '4.5+ Excellent', value: 4.5 },
-    { label: '4.0+ Very Good', value: 4 },
-    { label: '3.5+ Good', value: 3.5 },
-    { label: '3.0+', value: 3 },
-  ];
-
-  // ── Intelligent search with synonym understanding & proximity ──────
-  const { smartResults, searchMeta } = useMemo(() => {
-    // Run the intelligent search engine (handles synonyms + proximity)
-    const { results: searched, searchMeta: meta } = searchProviders(
-      clinics,
-      searchQuery,
-      locationQuery
-    );
-    return { smartResults: searched, searchMeta: meta };
-  }, [clinics, searchQuery, locationQuery]);
-
-  // ── Apply sidebar filters & sorting on top of search results ───────
-  const filteredClinics = useMemo(() => {
-    let results = [...smartResults];
-
-    // HMO filter (multi-select: clinic must support ALL selected HMOs)
-    if (selectedHMOs.length > 0) {
-      results = results.filter(c =>
-        selectedHMOs.every(hmo => (c.supportedHMOs || []).includes(hmo))
-      );
+    let active = true;
+    if (supabase) {
+      supabase.from('patient_search_config').select('filters').eq('version', 1).maybeSingle()
+        .then(({ data }) => { if (active && Array.isArray(data?.filters)) setConfig(data.filters); });
     }
-
-    // Practice type filter
-    if (selectedPracticeTypes.length > 0) {
-      results = results.filter(c =>
-        selectedPracticeTypes.includes(c.practice_type)
-      );
-    }
-
-    // Specialty filter
-    if (selectedSpecialties.length > 0) {
-      results = results.filter(c =>
-        selectedSpecialties.some(s => (c.specialties || []).includes(s))
-      );
-    }
-
-    // Rating filter
-    if (minRating > 0) {
-      results = results.filter(c => (c.rating || 0) >= minRating);
-    }
-
-    // Distance filter (uses computed distance when available)
-    if (maxDistance > 0) {
-      results = results.filter(c => {
-        // Prefer the computed distance from search engine
-        if (c._distanceKm != null && c._distanceKm !== Infinity) {
-          return c._distanceKm <= maxDistance;
-        }
-        // Fall back to the static distance_from_location field
-        const d = parseFloat(c.distance_from_location) || 999;
-        return d <= maxDistance;
-      });
-    }
-
-    // Sorting
-    results.sort((a, b) => {
-      switch (sortBy) {
-        case 'distance-asc': {
-          const dA = a._distanceKm != null ? a._distanceKm : (parseFloat(a.distance_from_location) || 999);
-          const dB = b._distanceKm != null ? b._distanceKm : (parseFloat(b.distance_from_location) || 999);
-          return dA - dB;
-        }
-        case 'distance-desc': {
-          const dA = a._distanceKm != null ? a._distanceKm : (parseFloat(a.distance_from_location) || 0);
-          const dB = b._distanceKm != null ? b._distanceKm : (parseFloat(b.distance_from_location) || 0);
-          return dB - dA;
-        }
-        case 'rating-desc':
-          return (b.rating || 0) - (a.rating || 0);
-        case 'reviews-desc':
-          return (b.number_of_reviews || 0) - (a.number_of_reviews || 0);
-        case 'name-asc':
-          return (a.practitioner_name || '').localeCompare(b.practitioner_name || '');
-        case 'name-desc':
-          return (b.practitioner_name || '').localeCompare(a.practitioner_name || '');
-        default: // relevance — use search engine score
-          return (b._searchScore || 0) - (a._searchScore || 0);
-      }
-    });
-
-    return results;
-  }, [smartResults, selectedHMOs, selectedPracticeTypes, selectedSpecialties, minRating, maxDistance, sortBy]);
-
-  // ── Active filter count ────────────────────────────────────────────
-  const activeFilterCount =
-    selectedHMOs.length +
-    selectedPracticeTypes.length +
-    selectedSpecialties.length +
-    (minRating > 0 ? 1 : 0) +
-    (maxDistance > 0 ? 1 : 0);
-
-  const clearAllFilters = useCallback(() => {
-    setSelectedHMOs([]);
-    setSelectedPracticeTypes([]);
-    setSelectedSpecialties([]);
-    setMinRating(0);
-    setMaxDistance(0);
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => { active = false; window.clearInterval(timer); };
   }, []);
+  useEffect(() => setSearchInput(searchQuery), [searchQuery]);
+  useEffect(() => { setLocationInput(locationQuery); setDeviceError(''); }, [locationQuery]);
+  useEffect(() => {
+    if (searchInput.trim() === searchQuery) return;
+    const timer = window.setTimeout(() => setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (searchInput.trim()) next.set('q', searchInput.trim()); else next.delete('q');
+      return next;
+    }, {replace:true}), 150);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, searchParams]);
 
-  // Toggle helpers
-  const toggleHMO = (hmo) => setSelectedHMOs(prev =>
-    prev.includes(hmo) ? prev.filter(h => h !== hmo) : [...prev, hmo]
-  );
-  const togglePracticeType = (pt) => setSelectedPracticeTypes(prev =>
-    prev.includes(pt) ? prev.filter(p => p !== pt) : [...prev, pt]
-  );
-  const toggleSpecialty = (s) => setSelectedSpecialties(prev =>
-    prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s]
-  );
-
-  // Handle search submit
-  const handleSearchSubmit = (e) => {
-    e?.preventDefault();
-    const trimmed = searchInput.trim();
-    setSearchQuery(trimmed);
-    const params: Record<string, string> = {};
-    if (trimmed) params.q = trimmed;
-    if (locationInput.trim()) params.location = locationInput.trim();
-    setSearchParams(params);
+  const local = useMemo(() => localOrigins(locationQuery, clinics), [locationQuery, clinics, deviceVersion]);
+  useEffect(() => {
+    let active = true;
+    setChoices([]); setMessage(''); setResolvedFor('');
+    if (loading || !locationQuery || local.length === 1) return;
+    if (local.length > 1) { setChoices(local); return; }
+    if (locationQuery === 'Near me') { setMessage('Select Use my location to find nearby providers.'); return; }
+    setMessage('Finding address…');
+    geocodeAddress(locationQuery).then(results => {
+      if (!active) return;
+      setChoices(results); setResolvedFor(locationQuery);
+      setMessage(results.length ? '' : 'Address unavailable. Enter a district, landmark or another address.');
+    }).catch(() => { if (active) setMessage('Address unavailable. Enter a district or another address.'); });
+    return () => { active = false; };
+  }, [locationQuery, local, loading]);
+  const origin = local.length === 1 ? local[0] : resolvedFor === locationQuery && choices.length === 1 ? choices[0] : null;
+  function update(changes: Record<string,string | null>) {
+    const next = new URLSearchParams(searchParams);
+    for (const [key,value] of Object.entries(changes)) {
+      if (value) next.set(key,value); else next.delete(key);
+    }
+    setSearchParams(next);
+  }
+  async function nearMe() {
+    const request = ++deviceRequest.current;
+    try {
+      await requestDeviceOrigin();
+      if (request !== deviceRequest.current) return;
+      setDeviceVersion(v => v + 1); setDeviceError('');
+      update({location:'Near me',area:null,sort:'distance-asc'});
+    } catch (e) { if (request === deviceRequest.current) setDeviceError((e as Error).message); }
+  }
+  const handleSearchSubmit = e => {
+    e.preventDefault(); deviceRequest.current++;
+    update({q:searchInput.trim(), location:locationInput.trim(), area:null});
   };
-
-  // ── Count clinics per filter value ─────────────────────────────────
-  const hmoCountMap = useMemo(() => {
-    const map: Record<string, number> = {};
-    clinics.forEach(c => {
-      (c.supportedHMOs || []).forEach(hmo => {
-        map[hmo] = (map[hmo] || 0) + 1;
-      });
-    });
-    return map;
-  }, [clinics]);
-
-  const practiceTypeCountMap = useMemo(() => {
-    const map: Record<string, number> = {};
-    clinics.forEach(c => {
-      if (c.practice_type) map[c.practice_type] = (map[c.practice_type] || 0) + 1;
-    });
-    return map;
-  }, [clinics]);
-
-  const specialtyCountMap = useMemo(() => {
-    const map: Record<string, number> = {};
-    clinics.forEach(c => {
-      (c.specialties || []).forEach(s => {
-        map[s] = (map[s] || 0) + 1;
-      });
-    });
-    return map;
-  }, [clinics]);
-
-  // ── SIDEBAR CONTENT (shared by desktop sidebar & mobile drawer) ────
+  const {results: candidates, searchMeta} = useMemo(() => searchProviders(clinics, searchQuery), [clinics, searchQuery]);
+  const filteredClinics = useMemo(() => locationQuery && !origin ? [] :
+    directoryResults(candidates, searchQuery, origin, searchParams, facets, now),
+    [candidates, searchQuery, origin, searchParams, facets, now, locationQuery]);
+  function toggle(f: Facet, value: string) {
+    if (f.key === 'area') { update({location:selected.area?.includes(value) ? null : value, area:selected.area?.includes(value) ? null : value,radius:null}); return; }
+    const next = new URLSearchParams(searchParams);
+    const previous = selected[f.key] || [];
+    next.delete(f.key);
+    if (f.multi) for (const v of previous.filter(v => v !== value)) next.append(f.key, v);
+    if (!previous.includes(value)) next.append(f.key, value);
+    if (f.key === 'radius') next.delete('area');
+    setSearchParams(next);
+  }
+  const chips = facets.flatMap(f => f.options.filter(o => selected[f.key]?.includes(o.value))
+    .map(o => ({label:o.label, key:f.key, remove:() => toggle(f, o.value), value:o.value})));
+  if (locationQuery && !selected.area?.includes(locationQuery)) {
+    chips.unshift({key:'location',value:locationQuery,label:locationQuery,remove:() => update({location:null,radius:null})});
+  }
+  const activeFilterCount = chips.length;
+  function clearAllFilters() {
+    const next = new URLSearchParams();
+    if (searchQuery) next.set('q', searchQuery);
+    setSearchParams(next);
+  }
   const filterSidebarContent = (
-    <div className="space-y-1">
-      {/* Search within filters */}
-      <form onSubmit={handleSearchSubmit} className="pb-3 border-b border-gray-100">
-        <label className="text-sm font-semibold text-gray-800 mb-2 block">Search</label>
-        <div className="relative">
-          <input
-            type="text"
-            placeholder="Clinic name, specialty..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            className="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 text-gray-700 placeholder-gray-400"
-          />
-          <button
-            type="submit"
-            title="Search"
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-blue-600 transition-colors"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-        </div>
-      </form>
-
-      {/* HMO */}
-      <FilterGroup title="HMO Provider" icon={Shield} defaultOpen={true}>
-        <div className="max-h-52 overflow-y-auto pr-1 space-y-0.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-200 [&::-webkit-scrollbar-thumb]:rounded-full" style={{ scrollbarWidth: 'thin' }}>
-          {availableHMOs.map(hmo => (
-            <CheckboxItem
-              key={hmo}
-              label={hmo}
-              checked={selectedHMOs.includes(hmo)}
-              onChange={() => toggleHMO(hmo)}
-              count={hmoCountMap[hmo] || 0}
-            />
-          ))}
-        </div>
-      </FilterGroup>
-
-      {/* Practice Type */}
-      <FilterGroup title="Practice Type" icon={Stethoscope} defaultOpen={true}>
-        {practiceTypes.map(pt => (
-          <CheckboxItem
-            key={pt}
-            label={pt}
-            checked={selectedPracticeTypes.includes(pt)}
-            onChange={() => togglePracticeType(pt)}
-            count={practiceTypeCountMap[pt] || 0}
-          />
-        ))}
-      </FilterGroup>
-
-      {/* Specialty */}
-      <FilterGroup title="Specialty" icon={Stethoscope} defaultOpen={false}>
-        {specialties.map(s => (
-          <CheckboxItem
-            key={s}
-            label={s}
-            checked={selectedSpecialties.includes(s)}
-            onChange={() => toggleSpecialty(s)}
-            count={specialtyCountMap[s] || 0}
-          />
-        ))}
-      </FilterGroup>
-
-      {/* Rating */}
-      <FilterGroup title="Rating" icon={Star} defaultOpen={true}>
-        {ratingOptions.map(opt => (
-          <label
-            key={opt.value}
-            className={`flex items-center gap-2.5 py-1.5 px-2 rounded-lg cursor-pointer transition-all duration-150 ${minRating === opt.value
-              ? 'bg-blue-50 border border-blue-200'
-              : 'hover:bg-gray-50 border border-transparent'
-              }`}
-          >
-            <input
-              type="radio"
-              name="rating"
-              checked={minRating === opt.value}
-              onChange={() => setMinRating(opt.value)}
-              className="w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
-            />
-            <span className="text-sm text-gray-700 flex items-center gap-1">
-              {opt.value > 0 && (
-                <span className="flex items-center">
-                  {Array.from({ length: Math.floor(opt.value) }).map((_, i) => (
-                    <Star key={i} className="w-3 h-3 text-yellow-400 fill-current" />
-                  ))}
-                </span>
-              )}
-              {opt.label}
-            </span>
-          </label>
-        ))}
-      </FilterGroup>
-
-      {/* Distance */}
-      <FilterGroup title="Distance" icon={MapPin} defaultOpen={true}>
-        {distanceOptions.map(opt => (
-          <label
-            key={opt.value}
-            className={`flex items-center gap-2.5 py-1.5 px-2 rounded-lg cursor-pointer transition-all duration-150 ${maxDistance === opt.value
-              ? 'bg-blue-50 border border-blue-200'
-              : 'hover:bg-gray-50 border border-transparent'
-              }`}
-          >
-            <input
-              type="radio"
-              name="distance"
-              checked={maxDistance === opt.value}
-              onChange={() => setMaxDistance(opt.value)}
-              className="w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
-            />
-            <span className="text-sm text-gray-700">{opt.label}</span>
-          </label>
-        ))}
-      </FilterGroup>
-
-      {/* Clear all */}
-      {activeFilterCount > 0 && (
-        <button
-          onClick={clearAllFilters}
-          className="w-full mt-3 py-2.5 text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
-        >
-          Clear all filters ({activeFilterCount})
-        </button>
-      )}
+    <div className="space-y-3">
+      {facets.map(f => <FilterGroup key={f.key} title={f.label} icon={null} defaultOpen={false}>
+        {f.key === 'radius' && !origin && <p>Select a location to choose a radius.</p>}
+        {f.options.map(o => <label key={o.value} className="flex gap-2 py-1 text-sm">
+          <input type="checkbox" disabled={f.key === 'radius' && !origin} checked={selected[f.key]?.includes(o.value) || false}
+            onChange={() => toggle(f,o.value)} />{o.label}
+        </label>)}
+      </FilterGroup>)}
+      {activeFilterCount > 0 && <button onClick={clearAllFilters}>Clear all filters</button>}
     </div>
   );
-
+  const suggestions: {label:string; apply:()=>void}[] = [];
+  if (!loading && !error && !filteredClinics.length && (!locationQuery || origin)) {
+    const count = (params: URLSearchParams, point: Origin | null) => directoryResults(candidates,searchQuery,point,params,facets,now).length;
+    for (const chip of chips) {
+      const next = new URLSearchParams(searchParams);
+      next.delete(chip.key, chip.value);
+      const removesOrigin = chip.key === 'area' || chip.key === 'location';
+      if (removesOrigin) { next.delete('location'); next.delete('radius'); }
+      const n = count(next, removesOrigin ? null : origin);
+      if (n) suggestions.push({label:'Remove ' + chip.label + ' · ' + n, apply:() => setSearchParams(next)});
+    }
+    if (origin) {
+      const radius = Number(searchParams.get('radius'));
+      for (const option of facets.find(f => f.key === 'radius')?.options ?? []) {
+        if (!radius || Number(option.value) <= radius) continue;
+        const next = new URLSearchParams(searchParams);
+        next.set('radius',option.value);
+        const n = count(next,origin);
+        if (n) { suggestions.push({label:option.label+' · '+n,apply:() => setSearchParams(next)}); break; }
+      }
+      const nearby = ABUJA_AREAS.map(a => ({...a, km:haversineDistance(origin.latitude,origin.longitude,a.latitude,a.longitude)})).sort((a,b) => a.km-b.km);
+      let shown = 0;
+      for (const a of nearby) {
+        if (a.name === origin.name || shown >= 3) continue;
+        const next = new URLSearchParams(searchParams);
+        next.delete('radius'); next.set('area',a.name); next.set('location',a.name);
+        const n = count(next,{...a,kind:'district'});
+        if (n) { suggestions.push({label:'Search '+a.name+' · '+n, apply:() => setSearchParams(next)}); shown++; }
+      }
+    }
+  }
   return (
     <>
       <Helmet>
@@ -572,7 +369,7 @@ export default function SearchPage() {
                     <input
                       id="search-bar-input"
                       type="text"
-                      placeholder="Search clinics, specialties..."
+                      placeholder="Specialty, service, symptom or provider..."
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       className="w-full min-w-0 pl-10 sm:pl-12 pr-3 py-2.5 sm:py-3.5 border border-gray-200 sm:border-0 rounded-xl sm:rounded-none text-sm sm:text-base text-gray-700 placeholder-gray-400 bg-gray-50 sm:bg-transparent focus:outline-none focus:ring-2 sm:focus:ring-0 focus:ring-blue-500 focus:border-transparent focus:bg-white sm:focus:bg-transparent transition-colors"
@@ -585,12 +382,13 @@ export default function SearchPage() {
                     <MapPin className="absolute left-3.5 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="Location..."
+                      aria-label="Search location" placeholder="District, landmark or address"
                       value={locationInput}
                       onChange={(e) => setLocationInput(e.target.value)}
                       className="w-full min-w-0 pl-10 sm:pl-9 pr-3 py-2.5 sm:py-3.5 border border-gray-200 sm:border-0 rounded-xl sm:rounded-none text-sm sm:text-base text-gray-700 placeholder-gray-400 bg-gray-50 sm:bg-transparent focus:outline-none focus:ring-2 sm:focus:ring-0 focus:ring-blue-500 focus:border-transparent focus:bg-white sm:focus:bg-transparent transition-colors"
                     />
                   </div>
+                  <button type="button" onClick={nearMe} className="text-sm text-blue-700 px-2">Use my location</button>
                   {/* Search button */}
                   <button
                     type="submit"
@@ -599,12 +397,15 @@ export default function SearchPage() {
                     Search
                   </button>
                 </div>
+                {(deviceError || message) && <p role="status" className="text-sm py-1">{deviceError || message}</p>}
+                {choices.length > 1 && <fieldset><legend>Choose an address</legend>{choices.map(c =>
+                  <button type="button" key={c.name} className="block text-blue-700" onClick={() => update({location:c.name})}>{c.name}</button>)}</fieldset>}
               </form>
 
               {/* Right: result count + sort + mobile filter btn */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-shrink-0">
                 {/* Result count */}
-                <span className="text-xs sm:text-sm text-gray-500 hidden sm:block whitespace-nowrap">
+                <span role="status" data-testid="result-count" className="text-xs sm:text-sm text-gray-500">
                   {loading ? (
                     <span className="animate-pulse">Searching…</span>
                   ) : (
@@ -643,12 +444,12 @@ export default function SearchPage() {
                   <ArrowUpDown className="w-4 h-4 text-gray-400 hidden sm:block" />
                   <select
                     value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
+                    aria-label="Sort results" onChange={(e) => update({sort:e.target.value})}
                     className="w-full sm:w-auto px-3 py-2 border border-gray-200 rounded-lg text-xs sm:text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer min-w-0 sm:min-w-[160px]"
                   >
                     <option value="relevance">Sort by: Relevance</option>
-                    <option value="distance-asc">Distance: Nearest</option>
-                    <option value="distance-desc">Distance: Farthest</option>
+                    <option disabled={!origin} value="distance-asc">Distance: Nearest</option>
+                    <option disabled={!origin} value="distance-desc">Distance: Farthest</option>
                     <option value="rating-desc">Rating: Highest</option>
                     <option value="reviews-desc">Most Reviews</option>
                     <option value="name-asc">Name: A → Z</option>
@@ -675,57 +476,9 @@ export default function SearchPage() {
               {/* Active filter chips */}
               {activeFilterCount > 0 && (
                 <div className="flex flex-wrap gap-2 mb-4">
-                  {selectedHMOs.map(hmo => (
-                    <button
-                      key={`hmo-${hmo}`}
-                      onClick={() => toggleHMO(hmo)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-green-50 text-green-700 border border-green-200 rounded-full text-xs font-medium hover:bg-green-100 transition-colors"
-                    >
-                      <Shield className="w-3 h-3" />
-                      {hmo}
-                      <X className="w-3 h-3" />
-                    </button>
-                  ))}
-                  {selectedPracticeTypes.map(pt => (
-                    <button
-                      key={`pt-${pt}`}
-                      onClick={() => togglePracticeType(pt)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs font-medium hover:bg-blue-100 transition-colors"
-                    >
-                      {pt}
-                      <X className="w-3 h-3" />
-                    </button>
-                  ))}
-                  {selectedSpecialties.map(s => (
-                    <button
-                      key={`sp-${s}`}
-                      onClick={() => toggleSpecialty(s)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-700 border border-purple-200 rounded-full text-xs font-medium hover:bg-purple-100 transition-colors"
-                    >
-                      {s}
-                      <X className="w-3 h-3" />
-                    </button>
-                  ))}
-                  {minRating > 0 && (
-                    <button
-                      onClick={() => setMinRating(0)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-50 text-yellow-700 border border-yellow-200 rounded-full text-xs font-medium hover:bg-yellow-100 transition-colors"
-                    >
-                      <Star className="w-3 h-3 fill-current" />
-                      {minRating}+
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                  {maxDistance > 0 && (
-                    <button
-                      onClick={() => setMaxDistance(0)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-50 text-teal-700 border border-teal-200 rounded-full text-xs font-medium hover:bg-teal-100 transition-colors"
-                    >
-                      <MapPin className="w-3 h-3" />
-                      Within {maxDistance} km
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
+                  {chips.map(chip => <button key={chip.key + chip.value} onClick={chip.remove} aria-label={'Remove ' + chip.label}
+                    className="flex items-center gap-1 rounded-full bg-blue-50 text-blue-800 px-3 py-1 text-sm">
+                    {chip.label}<X className="w-3 h-3" /></button>)}
                   <button
                     onClick={clearAllFilters}
                     className="px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-full transition-colors"
@@ -830,6 +583,7 @@ export default function SearchPage() {
                           : 'No healthcare providers match the current filters.'}
                     </p>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                      {suggestions.map(s => <button key={s.label} className="rounded px-3 py-2 text-blue-700" onClick={s.apply}>{s.label}</button>)}
                       {activeFilterCount > 0 && (
                         <button
                           onClick={clearAllFilters}
@@ -840,7 +594,7 @@ export default function SearchPage() {
                       )}
                       {searchQuery && (
                         <button
-                          onClick={() => { setSearchInput(''); setSearchQuery(''); setLocationInput(''); setLocationQuery(''); setSearchParams({}); }}
+                          onClick={() => { setSearchInput(''); update({q:null}); }}
                           className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-green-600 hover:from-blue-700 hover:to-green-700 text-white rounded-lg font-medium transition"
                         >
                           Clear search

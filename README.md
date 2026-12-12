@@ -42,6 +42,8 @@ For Google Maps on staging or production, enable Maps JavaScript, Places, and Di
 
 ## Supabase staging setup
 
+For an existing HealthProvida project with messaging, lab and checkout tables, run [the search migration](supabase/migrations/20261212_patient_directory_search.sql) in the Supabase SQL Editor. On the dummy directory only, run [the search seed](supabase/seeds/patient_search_dummy.sql) next. It adds missing example offerings and fills a rolling 14-day window using Lagos time and opening hours. Run the seed again to extend the window. Existing slots are preserved. Confirm the public directory loads before releasing the patient portal.
+
 Check the target project's schema and migration history against [supabase/migrations](supabase/migrations) before applying changes. The directory contains historical schema and seed scripts alongside dated migrations. On a staging database with the Phase 3 schema, apply checkout, notifications, delivery scheduling, and application approval in order, from `20261203_checkout.sql` through `20261206_application_approval.sql`.
 
 Deploy `booking-payment`, `paystack-webhook`, `deliver-notices`, `send-email`, and `send-sms` from [supabase/functions](supabase/functions) using [supabase/config.toml](supabase/config.toml). Configure these Edge Function secrets.

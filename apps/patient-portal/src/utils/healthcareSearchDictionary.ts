@@ -17,6 +17,12 @@
  */
 
 // ── Specialty definitions ───────────────────────────────────
+export const CARE_SERVICES = [{
+  canonical: 'Obstetric ultrasound',
+  aliases: ['pregnancy scan', 'pregnancy ultrasound', 'antenatal scan', 'obstetric scan'],
+  matchTerms: ['obstetric ultrasound'],
+}];
+
 export const SPECIALTIES = [
   {
     canonical: 'Cardiology',

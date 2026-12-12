@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "filters": [
+    {
+      "key": "area",
+      "label": "Area",
+      "source": "districts"
+    },
+    {
+      "key": "radius",
+      "label": "Distance",
+      "options": [
+        {
+          "value": "5",
+          "label": "Within 5 km"
+        },
+        {
+          "value": "10",
+          "label": "Within 10 km"
+        },
+        {
+          "value": "15",
+          "label": "Within 15 km"
+        },
+        {
+          "value": "20",
+          "label": "Within 20 km"
+        }
+      ]
+    },
+    {
+      "key": "open",
+      "label": "Opening hours",
+      "options": [
+        {
+          "value": "now",
+          "label": "Open now"
+        }
+      ]
+    },
+    {
+      "key": "when",
+      "label": "Availability",
+      "options": [
+        {
+          "value": "today",
+          "label": "Available today"
+        },
+        {
+          "value": "week",
+          "label": "Available this week"
+        }
+      ]
+    },
+    {
+      "key": "price",
+      "label": "Price range",
+      "options": [
+        {
+          "value": "low",
+          "label": "Up to ₦10,000",
+          "min": 0,
+          "max": 10000
+        },
+        {
+          "value": "mid",
+          "label": "₦10,001–₦30,000",
+          "min": 10000.01,
+          "max": 30000
+        },
+        {
+          "value": "high",
+          "label": "Above ₦30,000",
+          "min": 30000.01
+        }
+      ]
+    },
+    {
+      "key": "gender",
+      "label": "Provider gender",
+      "source": "gender"
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "source": "language"
+    },
+    {
+      "key": "hmo",
+      "label": "HMO accepted (all selected)",
+      "source": "hmo",
+      "multi": true
+    },
+    {
+      "key": "type",
+      "label": "Provider type",
+      "source": "type",
+      "multi": true
+    },
+    {
+      "key": "home",
+      "label": "Sample collection",
+      "options": [
+        {
+          "value": "yes",
+          "label": "Home sample collection"
+        }
+      ]
+    },
+    {
+      "key": "specialty",
+      "label": "Specialty",
+      "source": "specialty",
+      "multi": true
+    },
+    {
+      "key": "rating",
+      "label": "Minimum rating",
+      "options": [
+        {
+          "value": "3",
+          "label": "3+ stars"
+        },
+        {
+          "value": "3.5",
+          "label": "3.5+ stars"
+        },
+        {
+          "value": "4",
+          "label": "4+ stars"
+        },
+        {
+          "value": "4.5",
+          "label": "4.5+ stars"
+        }
+      ]
+    }
+  ]
+}

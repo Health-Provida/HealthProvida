@@ -11,6 +11,7 @@
  * ──────────────────────────────────────────────────────────────
  */
 import { supabase } from './supabase';
+import { lagosDay } from './directorySearch';
 
 // Guard: when supabase client isn't initialised (missing env vars)
 const NO_CLIENT_ERROR = { message: 'Supabase client is not configured. Check environment variables.' };
@@ -114,19 +115,30 @@ function shapeClinic(row) {
     // Keep timeSlots as an empty array — will be populated per-clinic
     // when fetchClinicById or fetchAppointmentSlots is called.
     timeSlots: [] as any[],
-    operatingHours: [],
+    operatingHours: row.clinic_operating_hours ?? [],
+    offerings: [...(row.search_offerings ?? []),
+      ...(row.search_lab_offerings ?? [])],
+    requests: row.search_signals?.requests,
+    verifiedRating: row.search_signals?.rating,
+    verifiedReviews: row.search_signals?.reviews,
+    closures: row.search_closed_dates,
+    responded: row.search_signals?.responded,
+    searchSlots: row.appointment_slots ?? [],
   };
 }
 
 // ─── Shared select string ───────────────────────────────────
 // Supabase PostgREST embedded resource syntax to pull all
 // related data in a single round-trip.
-const CLINIC_SELECT = `
+const DIRECTORY_SELECT = `
   *,
   clinic_tags ( tag ),
   clinic_specialties ( specialty ),
   clinic_equipment ( equipment_name ),
-  clinic_hmos ( hmos ( name ) ),
+  clinic_hmos ( hmos ( name ) )
+`;
+const CLINIC_SELECT = `
+  ${DIRECTORY_SELECT},
   reviews (
     id,
     patient_id,
@@ -147,19 +159,22 @@ const CLINIC_SELECT = `
 // ═════════════════════════════════════════════════════════════
 
 /**
- * Fetch ALL active clinics with tags, specialties, equipment,
- * HMOs, and reviews joined.
+ * Fetch active directory listings. Review bodies load on the clinic detail page.
  *
  * @returns {{ data: Array|null, error: Error|null }}
  */
 export async function fetchClinics() {
   if (noClient()) return { data: null, error: NO_CLIENT_ERROR };
-  const { data, error } = await supabase
-    .from('clinics')
-    .select(CLINIC_SELECT)
+  const now = Date.now();
+  const { data, error } = await supabase.from('clinics')
+    .select(`${DIRECTORY_SELECT}, search_signals, search_lab_offerings,
+      clinic_operating_hours(day,is_open,open_time,close_time),
+      appointment_slots(slot_date,slot_time,search_offering_key)`)
+    .eq('appointment_slots.is_booked', false)
+    .gte('appointment_slots.slot_date', lagosDay(now))
+    .lte('appointment_slots.slot_date', lagosDay(now + 7 * 86400000))
     .eq('is_active', true)
     .order('id', { ascending: true });
-
   if (error) return { data: null, error };
 
   return { data: data.map(shapeClinic), error: null };

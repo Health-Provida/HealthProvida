@@ -14,6 +14,7 @@ import { BookingProvider } from '@/context/BookingContext';
 
 // ─── Critical-path pages (eager) ────────────────────────────────
 import HomePage from '@/pages/HomePage';
+import SearchPage from '@/pages/SearchPage';
 import LoginPage from '@/pages/LoginPage';
 import AuthConfirmPage from '@/pages/AuthConfirmPage';
 
@@ -32,7 +33,6 @@ const WriteReviewPage = lazy(() => import('@/pages/WriteReviewPage'));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
 const LabResultsPage = lazy(() => import('@/pages/LabResultsPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
-const SearchPage = lazy(() => import('@/pages/SearchPage'));
 const AppointmentsPage = lazy(() => import('@/pages/AppointmentsPage'));
 const MessagesPage = lazy(() => import('@/pages/MessagesPage'));
 const BookingPage = lazy(() => import('@/pages/BookingPage'));

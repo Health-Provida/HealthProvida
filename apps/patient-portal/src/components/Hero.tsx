@@ -2,10 +2,12 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, MapPin, Crosshair, Stethoscope, Building2, Pill, Baby, Heart, Eye, Brain, Bone } from 'lucide-react';
+import { requestDeviceOrigin } from '@/utils/searchLocation';
 import RotatingText from './RotatingText';
 import { useClinics } from '@/context/ClinicsContext';
 import { fetchStats } from '@/utils/supabaseQueries';
-import { findSpecialtiesByPartialMatch, findSpecialtyByAlias } from '@/utils/healthcareSearchDictionary';
+import { findSpecialtiesByPartialMatch } from '@/utils/healthcareSearchDictionary';
+import { resolveSearchIntent } from '@/utils/searchEngine';
 
 // Words that rotate in the hero heading
 const ROTATING_WORDS = ['Healthcare', 'Hospitals', 'Clinics', 'Laboratories', 'Pharmacies', 'Practitioners'];
@@ -91,7 +93,8 @@ const Hero = () => {
     // 2. Synonym-based suggestions from the healthcare dictionary
     //    (e.g. typing "heart doctor" → suggest "Cardiology")
     const dictionarySuggestions: SuggestionItem[] = [];
-    const exact = findSpecialtyByAlias(q);
+    const intent = resolveSearchIntent(q);
+    const exact = intent.intentType === 'service' || intent.intentType === 'specialty' ? intent.match : null;
     if (exact) {
       // Exact alias match — suggest the canonical specialty
       const alreadyListed = clinicMatches.some(
@@ -101,7 +104,7 @@ const Hero = () => {
         dictionarySuggestions.push({
           type: 'specialty',
           label: exact.canonical,
-          sublabel: 'Specialty',
+          sublabel: intent.intentType === 'service' ? 'Service' : 'Specialty',
         });
       }
     } else {
@@ -198,61 +201,12 @@ const Hero = () => {
   };
 
   // ── Geolocation handler ────────────────────────────────────
-  const handleUseMyLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationError('Geolocation is not supported by your browser');
-      return;
-    }
-
+  const handleUseMyLocation = async () => {
     setIsLocating(true);
     setLocationError('');
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          // Reverse geocode the coordinates to get a readable address
-          const { latitude, longitude } = position.coords;
-          const response = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`,
-            { headers: { 'Accept-Language': 'en' } }
-          );
-          const data = await response.json();
-
-          if (data.address) {
-            const parts: string[] = [];
-            if (data.address.suburb || data.address.neighbourhood) {
-              parts.push(data.address.suburb || data.address.neighbourhood);
-            }
-            if (data.address.city || data.address.town || data.address.village) {
-              parts.push(data.address.city || data.address.town || data.address.village);
-            }
-            if (data.address.state) {
-              parts.push(data.address.state);
-            }
-            setLocationQuery(parts.join(', ') || 'Current Location');
-          } else {
-            setLocationQuery('Current Location');
-          }
-        } catch {
-          setLocationQuery('Current Location');
-        }
-        setIsLocating(false);
-      },
-      (error) => {
-        setIsLocating(false);
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            setLocationError('Location access denied');
-            break;
-          case error.POSITION_UNAVAILABLE:
-            setLocationError('Location unavailable');
-            break;
-          default:
-            setLocationError('Could not get location');
-        }
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-    );
+    try { const point = await requestDeviceOrigin(); setLocationQuery(point.name); }
+    catch (e) { setLocationError((e as Error).message); }
+    finally { setIsLocating(false); }
   };
 
   // ── Quick category click ───────────────────────────────────
