@@ -40,7 +40,7 @@ export default function LoginPage() {
     if (isAuthenticated) {
       const from = location.state?.from?.pathname;
       if (from) {
-        navigate(from, { replace: true });
+        navigate({ pathname: from, search: location.state?.from?.search }, { replace: true });
       } else if (isAdmin) {
         window.location.replace(portalUrl('admin'));
       } else {

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
+import PatientScans from '@/components/PatientScans';
 import { fetchPatientAppointments, cancelAppointment } from '@/utils/supabaseQueries';
 import { getClinicUrl } from '@/utils/slugUtils';
 
@@ -375,6 +376,8 @@ export default function AppointmentsPage() {
             </Link>
           </motion.div>
 
+          <PatientScans />
+
           {/* ── Stats row ───────────────────────────────────────────────── */}
           {!loading && appointments.length > 0 && (
             <motion.div
@@ -507,7 +510,7 @@ export default function AppointmentsPage() {
               <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-50 to-teal-50 flex items-center justify-center mx-auto mb-5">
                 <CalendarCheck className="w-10 h-10 text-blue-400" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">No Appointments Yet</h3>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">No Clinic Appointments Yet</h3>
               <p className="text-sm text-gray-500 mb-6 max-w-sm mx-auto leading-relaxed">
                 Browse thousands of trusted clinics and book your first appointment in seconds.
               </p>

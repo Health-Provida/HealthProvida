@@ -27,6 +27,7 @@
     "lint:imaging-center": "turbo run lint --filter=@healthprovida/imaging-center-portal"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "^1.65.1",
     "turbo": "^2.5.0"
   }

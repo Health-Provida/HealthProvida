@@ -97,6 +97,7 @@ const Header = () => {
             >
               About
             </NavLink>
+            <NavLink to="/imaging" className="nav-link font-medium text-gray-700 hover:text-blue-600">Imaging</NavLink>
           </nav>
 
           <div className="flex items-center space-x-2 sm:space-x-4">
@@ -191,8 +192,9 @@ const Header = () => {
                     transition={{ duration: 0.15, ease: 'easeOut' }}
                     className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50 max-h-[85vh] overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-200 [&::-webkit-scrollbar-thumb]:rounded-full"
                   >
-                    {/* Mobile nav links (hidden on md+) */}
+                    {/* Mobile navigation */}
                     <div className="md:hidden px-4 pt-4 pb-2 flex flex-col gap-1">
+                      <NavLink to="/imaging" onClick={() => setIsMenuOpen(false)} className="px-3 py-2 text-sm font-medium text-gray-700">Imaging</NavLink>
                       <NavLink
                         to="/"
                         onClick={() => setIsMenuOpen(false)}
@@ -286,7 +288,7 @@ const Header = () => {
                             className="flex items-center gap-3 text-sm font-medium py-2.5 px-3 rounded-xl text-gray-700 hover:bg-gray-50 transition-colors"
                           >
                             <CalendarCheck className="w-4 h-4 flex-shrink-0" />
-                            <span className="flex-1">Lab results</span>
+                            <span className="flex-1">Lab &amp; imaging results</span>
                           </Link>
 
                           <Link

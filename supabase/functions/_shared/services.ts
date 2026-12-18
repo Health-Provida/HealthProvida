@@ -36,12 +36,17 @@ export async function settle(
   success: boolean,
 ) {
   const { data, error } = await db()
-    .rpc("settle_booking_checkout", {
-      ref: reference,
-      paid_amount: amount,
-      paid_currency: currency,
-      succeeded: success,
-    })
+    .rpc(
+      reference.startsWith("IMG-")
+        ? "settle_imaging_checkout"
+        : "settle_booking_checkout",
+      {
+        ref: reference,
+        paid_amount: amount,
+        paid_currency: currency,
+        succeeded: success,
+      },
+    )
     .single<{
       state: string;
       appointment_id: string | null;

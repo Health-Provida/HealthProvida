@@ -1,7 +1,7 @@
 import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Helmet } from 'react-helmet';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Star, MapPin, Phone, Clock, Heart, Shield, Stethoscope,
@@ -404,6 +404,7 @@ export default function SearchPage() {
 
               {/* Right: result count + sort + mobile filter btn */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-shrink-0">
+                <Link className="text-sm font-semibold text-blue-700 hover:underline" to={"/imaging?q=" + encodeURIComponent(searchInput)}>Find imaging centres</Link>
                 {/* Result count */}
                 <span role="status" data-testid="result-count" className="text-xs sm:text-sm text-gray-500">
                   {loading ? (

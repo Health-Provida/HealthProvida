@@ -31,6 +31,7 @@ const FavoritesPage = lazy(() => import('@/pages/FavoritesPage'));
 const HelpCenterPage = lazy(() => import('@/pages/HelpCenterPage'));
 const WriteReviewPage = lazy(() => import('@/pages/WriteReviewPage'));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
+const ImagingPage = lazy(() => import('@/pages/ImagingPage'));
 const LabResultsPage = lazy(() => import('@/pages/LabResultsPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const AppointmentsPage = lazy(() => import('@/pages/AppointmentsPage'));
@@ -109,6 +110,7 @@ function App() {
                     <Suspense fallback={<PageLoader />}>
                     <Routes>
                       <Route path="/" element={<HomePage />} />
+                      <Route path="/imaging" element={<ImagingPage />} />
                       <Route path="/search" element={<SearchPage />} />
                       <Route path="/about" element={<AboutPage />} />
                       <Route path="/services" element={<ServicesPage />} />

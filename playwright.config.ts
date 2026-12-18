@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 const remote = process.env.E2E_BASE_URL;
 export default defineConfig({
   testDir: "./e2e",
+  outputDir: "./test-results/playwright",
   workers: 1,
   timeout: 60_000,
   use: {

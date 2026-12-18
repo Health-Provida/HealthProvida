@@ -6,7 +6,7 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the **repository 
 
 ## Provisioning
 
-The [imaging migration](../../supabase/migrations/20261218_imaging_center.sql) depends on the existing Health Provida clinic, profile, review, contact message, Supabase Auth and Storage schemas. Apply it once per environment. It creates no users, clinic memberships, or patient records.
+The [imaging migration](../../supabase/migrations/20261218_imaging_center.sql) depends on the existing Health Provida clinic, profile, review, contact message, Supabase Auth and Storage schemas. Apply it once per environment, then apply [patient imaging](../../supabase/migrations/20261219_patient_imaging.sql) and deploy the shared `booking-payment` and `paystack-webhook` Edge Functions. It creates no users, clinic memberships, or patient records.
 
 An administrator must explicitly enrol each existing clinic after checking the clinic ID and owner. In a trusted SQL session, replace the placeholder below with the approved numeric ID. The clinic must be active and its owner must have an active profile.
 
@@ -34,9 +34,9 @@ All roles have an overview and account settings. Membership is centre-wide. Serv
 
 Creating a booking under **Appointments** creates a linked imaging order atomically. Check-in is available on the scheduled day. Attendance opens 15 minutes after the start and closes at 48 hours. Once a scan has been performed, staff cannot reschedule or cancel it.
 
-Accept the order, check the patient in, record the scan and start processing. Uploading a PDF during processing marks the result ready. Complete the order after reviewing the report. Result files and verification documents use separate private buckets, each with a 10 MB PDF limit. There is no automatic patient delivery or public result URL.
+Accept the order, check the patient in, record the scan and start processing. Uploading a PDF during processing marks the result ready. Complete the order after reviewing the report. Result files and verification documents use separate private buckets, each with a 10 MB PDF limit. Completing a patient booking releases the report to the signed-in patient. Staff-created walk-ins have no linked patient account. Reports have no public URL.
 
-The portal uses its own imaging calendar. Patient checkout and lab orders are independent. Payments are read-only records from `imaging_transactions`. A trusted reconciliation process must populate these rows. The portal does not initiate transfers or refunds. Profile changes update the linked clinic. Responses to clinic reviews are stored in `imaging_replies`. Verification documents await review by an administrator. New support tickets also appear in the existing admin contact inbox.
+Active, confirmed scans at active, unpaused centres appear in the patient portal under **Imaging**. Patients and staff share the same calendar. A checkout holds the time for up to 20 minutes or until scan start, whichever comes first. Once Paystack confirms payment, the appointment, imaging order and read-only payment record appear together. Use the booking code from **My scans** for check-in. The portal does not initiate transfers or refunds. Profile changes update the linked clinic. Responses to clinic reviews are stored in `imaging_replies`. Verification documents await review by an administrator. New support tickets also appear in the existing admin contact inbox.
 
 ## Verification
 
@@ -47,7 +47,9 @@ pnpm build:imaging-center
 pnpm lint:imaging-center
 pnpm --filter @healthprovida/imaging-center-portal typecheck
 pnpm --filter @healthprovida/imaging-center-portal test
-pnpm exec playwright test --grep imaging-center
+pnpm build:patient
+node supabase/tests/imaging-center.test.cjs
+pnpm exec playwright test e2e/imaging-center.spec.ts e2e/patient-imaging.spec.ts
 ```
 
-Playwright uses a local build and intercepted test responses. The [database test](../../supabase/tests/imaging-center.test.cjs) builds an isolated PostgreSQL fixture with PGlite. Run `node supabase/tests/imaging-center.test.cjs` with `@electric-sql/pglite` available on the Node module path. The fixture SQL is only for that runner.
+The cross-portal Playwright test runs the built patient and staff portals, payment handlers and PostgreSQL functions with a local database. Authentication, network transport, Paystack and object storage use fixtures. It does not create hosted records or charge a card. The [database test](../../supabase/tests/imaging-center.test.cjs) builds an isolated PostgreSQL fixture with PGlite. The fixture SQL is only for the local tests.

@@ -21,8 +21,7 @@ export async function processPayment(amount: number, booking: any) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Sign in before starting checkout.");
-  const { default: Paystack } = await import("@paystack/inline-js");
-  const { accessCode, reference } = await paymentRequest({
+  const receipt = await checkout({
     slotId: booking.selectedSlot.id,
     clinicId: booking.clinicId,
     serviceType: booking.serviceType,
@@ -32,31 +31,62 @@ export async function processPayment(amount: number, booking: any) {
       .filter(Boolean)
       .join(" | "),
   });
+  return {
+    success: true,
+    transactionId: receipt.reference,
+    appointmentId: receipt.appointmentId,
+    amount: receipt.amount,
+    status: "completed",
+    patientId: user.id,
+  };
+}
+
+export function payForImaging(
+  serviceId: string,
+  startsAt: string,
+  patientName: string,
+  expectedAmount: number,
+) {
+  return checkout({
+    serviceType: "imaging",
+    serviceId,
+    startsAt,
+    patientName,
+    expectedAmount,
+  });
+}
+
+async function checkout(request: Record<string, unknown>) {
+  const { default: Paystack } = await import("@paystack/inline-js");
+  const { accessCode, reference } = await paymentRequest(request);
   await new Promise<void>((resolve, reject) =>
     new Paystack().resumeTransaction(accessCode, {
       onSuccess: () => resolve(),
       onCancel: () =>
         reject(
           new Error(
-            "Checkout closed. You can resume this slot during its 20-minute hold.",
+            request.serviceType === "imaging"
+              ? "Checkout closed. Resume your hold in My scans before it expires."
+              : "Checkout closed. You can resume this slot during its 20-minute hold.",
           ),
         ),
       onError: () => reject(new Error("Payment could not be completed.")),
     }),
   );
+  return verifyPayment(reference);
+}
+
+export async function verifyPayment(reference: string) {
   const receipt = await paymentRequest({ action: "verify", reference });
+  if (receipt.state === "failed")
+    throw new Error(
+      "Payment failed. Please choose an available time to try again.",
+    );
   if (receipt.state !== "completed")
     throw new Error(
       "Your payment is awaiting reconciliation. Keep reference " +
         reference +
         " and check your appointments before paying again.",
     );
-  return {
-    success: true,
-    transactionId: reference,
-    appointmentId: receipt.appointmentId,
-    amount: receipt.amount,
-    status: "completed",
-    patientId: user.id,
-  };
+  return receipt;
 }

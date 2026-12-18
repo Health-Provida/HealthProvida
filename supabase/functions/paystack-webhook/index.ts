@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const { event, data } = JSON.parse(new TextDecoder().decode(raw));
   if (
     ["charge.success", "charge.failed"].includes(event) &&
-    /^[a-f0-9-]{36}$/i.test(data.reference)
+    /^(?:IMG-)?[a-f0-9-]{36}$/i.test(data.reference)
   ) {
     await settle(
       data.reference,

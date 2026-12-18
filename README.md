@@ -4,7 +4,7 @@ HealthProvida connects patients in Nigeria with healthcare providers and diagnos
 
 | Portal | Main workflows | Local URL | Production URL |
 | --- | --- | --- | --- |
-| Patient (`apps/patient-portal`) | Clinic discovery, appointment booking and checkout, messaging, lab results, and partner applications | `http://localhost:8080/` | `https://healthprovida.com/` |
+| Patient (`apps/patient-portal`) | Clinic and imaging discovery, booking and checkout, messaging, lab and scan results, and partner applications | `http://localhost:8080/` | `https://healthprovida.com/` |
 | Provider (`apps/provider-portal`) | Appointments, encounters, patient messaging, and clinic schedules | `http://localhost:5175/provider/` | `https://healthprovida.com/provider/` |
 | Lab (`apps/lab-portal`) | Diagnostic orders, samples, test catalogues, and result publishing | `http://localhost:5174/lab/` | `https://healthprovida.com/lab/` |
 | [Imaging Centre](apps/imaging-center-portal/README.md) | Scan bookings, scheduling, orders, reports, and team access | `http://localhost:5176/imaging-center/` | `https://healthprovida.com/imaging-center/` |
@@ -55,6 +55,8 @@ Deploy `booking-payment`, `paystack-webhook`, `deliver-notices`, `send-email`, a
 | Termii | Set `TERMII_BASE_URL` to the HTTPS API base assigned to the account. Set `TERMII_SENDER_ID` and `TERMII_API_KEY`. |
 | Resend | Set `RESEND_API_KEY` and `RESEND_FROM` to the API key and verified sender. |
 | Scheduled delivery | The scheduler uses Supabase Cron, pg_net, and Vault. Set the Vault secrets `healthprovida_supabase_url` and `healthprovida_delivery_token`. The latter must match the Edge Function secret `DELIVERY_TOKEN`. |
+
+For patient imaging, apply [the centre schema](supabase/migrations/20261218_imaging_center.sql) followed by [patient imaging](supabase/migrations/20261219_patient_imaging.sql). Redeploy both `booking-payment` and `paystack-webhook` together. Follow [centre provisioning](apps/imaging-center-portal/README.md) to enrol a clinic and publish services. Patients search at `/imaging`, resume checkout and see their booking code at `/appointments`, and download completed reports at `/results`. Monitor `imaging_checkouts` rows in state `review` for late or mismatched charges. These require manual reconciliation.
 
 The patient lab catalogue uses `clinic_lab_partners` to connect collection sites to performing laboratories. The migration links existing records with the same owner and organization name. Add any additional partnerships using their database IDs.
 

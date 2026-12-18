@@ -12,9 +12,14 @@ Deno.serve(async (req) => {
     );
     if (error || !user?.email) return json({ error: "Sign in to book" }, 401);
     const body = await req.json();
+    const imaging =
+      body.action === "verify"
+        ? String(body.reference).startsWith("IMG-")
+        : body.serviceType === "imaging";
+    const table = imaging ? "imaging_checkouts" : "booking_checkouts";
     if (body.action === "verify") {
       const { data: c } = await client
-        .from("booking_checkouts")
+        .from(table)
         .select("state,appointment_id,amount_kobo")
         .eq("reference", body.reference)
         .eq("patient_id", user.id)
@@ -50,15 +55,26 @@ Deno.serve(async (req) => {
     )
       return json({ error: "Invalid booking quote" }, 400);
     const { data: c, error: holdError } = await client
-      .rpc("begin_booking_checkout", {
-        patient: user.id,
-        slot_key: body.slotId,
-        clinic_key: body.clinicId,
-        kind: body.serviceType,
-        test_key: body.labTestId ?? null,
-        booking_notes: body.notes ?? "",
-        expected_kobo: Math.round(body.expectedAmount * 100),
-      })
+      .rpc(
+        imaging ? "begin_imaging_checkout" : "begin_booking_checkout",
+        imaging
+          ? {
+              patient_key: user.id,
+              patient_name: body.patientName,
+              service_key: body.serviceId,
+              slot: body.startsAt,
+              expected_kobo: Math.round(body.expectedAmount * 100),
+            }
+          : {
+              patient: user.id,
+              slot_key: body.slotId,
+              clinic_key: body.clinicId,
+              kind: body.serviceType,
+              test_key: body.labTestId ?? null,
+              booking_notes: body.notes ?? "",
+              expected_kobo: Math.round(body.expectedAmount * 100),
+            },
+      )
       .single<{
         amount_kobo: number;
         reference: string;
@@ -66,7 +82,11 @@ Deno.serve(async (req) => {
       }>();
     if (holdError)
       return json(
-        { error: "This booking is unavailable. Refresh the available dates." },
+        {
+          error: imaging
+            ? "The time or price has changed. Select an available scan time."
+            : "This booking is unavailable. Refresh the available dates.",
+        },
         409,
       );
     if (Math.round(body.expectedAmount * 100) !== c.amount_kobo)
@@ -81,7 +101,7 @@ Deno.serve(async (req) => {
       });
       accessCode = tx.access_code;
       const { error } = await client
-        .from("booking_checkouts")
+        .from(table)
         .update({ access_code: accessCode })
         .eq("reference", c.reference);
       if (error) throw error;

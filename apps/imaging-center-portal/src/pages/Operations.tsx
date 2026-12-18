@@ -533,7 +533,7 @@ export function OrdersPage() {
       </PageHeader>
       <div className="info-banner">
         <strong>Imaging order workflow:</strong> Placed → Accepted → Scan performed → Processing →
-        Result ready → Completed. Appointment status remains separate and linked.
+        Result ready → Completed. Completing an online order releases its PDF to the patient.
       </div>
       <section className="card card-pad">
         <div className="tabs-row">

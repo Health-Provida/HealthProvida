@@ -1,3 +1,4 @@
+import PatientScans from "@/components/PatientScans";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/utils/supabase";
@@ -125,6 +126,15 @@ function FlagBadge({ flag }: { flag: string }) {
 }
 
 export default function LabResultsPage() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+      <PatientScans reportsOnly />
+      <LabResults />
+    </div>
+  );
+}
+
+function LabResults() {
   const { user } = useAuth();
   const [downloadError, setDownloadError] = useState("");
   const [search, setSearch] = useState("");
@@ -180,7 +190,7 @@ export default function LabResultsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+    <div className="space-y-6">
       {downloadError && <p role="alert">{downloadError}</p>}
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
