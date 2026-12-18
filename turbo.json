@@ -56,6 +56,33 @@
         "VITE_SUPABASE_PUBLISHABLE_KEY",
         "VITE_SUPABASE_ANON_KEY"
       ]
+    },
+    "@healthprovida/hmo-portal#dev": {
+      "persistent": true,
+      "cache": false,
+      "env": [
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_PUBLISHABLE_KEY",
+        "VITE_SUPABASE_ANON_KEY"
+      ]
+    },
+    "@healthprovida/hmo-portal#build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.env",
+        "$TURBO_ROOT$/.env.*"
+      ],
+      "env": [
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_PUBLISHABLE_KEY",
+        "VITE_SUPABASE_ANON_KEY"
+      ]
     }
   }
 }

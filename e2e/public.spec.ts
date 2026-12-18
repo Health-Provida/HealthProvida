@@ -14,7 +14,7 @@ for (const width of [320, 390, 768]) {
     } else await expect(nav).toBeHidden();
   });
 }
-for (const portal of ["admin", "provider", "lab", "imaging-center"]) {
+for (const portal of ["admin", "provider", "lab", "imaging-center", "hmo"]) {
   test(
     portal + " deep link and offline recovery",
     async ({ page, context }) => {
@@ -46,7 +46,9 @@ test("Public policies and contact metadata", async ({ page }) => {
   );
 });
 
-test("HMO holding page", async ({ page }) => {
-  await page.goto("/hmo/");
-  await expect(page.getByRole("heading", { name: "HealthProvida HMO portal" })).toBeVisible();
+test("hmo protected routes and password recovery", async ({ page }) => {
+  await page.goto("/hmo/eligibility/123");
+  await expect(page).toHaveURL(/\/hmo\/login$/);
+  await page.getByRole("link", { name: /forgot password/i }).click();
+  await expect(page.getByRole("button", { name: /send reset instructions/i })).toBeVisible();
 });

@@ -36,6 +36,10 @@
       "destination": "/_portals/admin/index.html"
     },
     {
+      "source": "/hmo/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
+      "destination": "/_portals/hmo/:asset"
+    },
+    {
       "source": "/hmo/:path*",
       "destination": "/_portals/hmo/index.html"
     },

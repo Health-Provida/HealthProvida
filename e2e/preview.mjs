@@ -6,7 +6,7 @@ const portals = {
   admin: "super-admin-portal",
   lab: "lab-portal",
   provider: "provider-portal",
-  hmo: "hmo",
+  hmo: "hmo-portal",
 };
 const types = {
   ".html": "text/html",
@@ -28,7 +28,7 @@ http
       const portal = Object.hasOwn(portals, segments[0])
         ? portals[segments.shift()]
         : "patient-portal";
-      const root = portal === "hmo" ? path.resolve("apps/hmo") : path.resolve("apps", portal, "dist");
+      const root = path.resolve("apps", portal, "dist");
       const file = path.resolve(root, segments.join("/") || "index.html");
       if (!file.startsWith(root + path.sep)) {
         res.writeHead(404).end();

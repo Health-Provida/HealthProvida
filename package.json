@@ -24,7 +24,10 @@
     "test:e2e": "playwright test",
     "dev:imaging-center": "pnpm --filter @healthprovida/imaging-center-portal run dev",
     "build:imaging-center": "turbo run build --filter=@healthprovida/imaging-center-portal",
-    "lint:imaging-center": "turbo run lint --filter=@healthprovida/imaging-center-portal"
+    "lint:imaging-center": "turbo run lint --filter=@healthprovida/imaging-center-portal",
+    "dev:hmo": "pnpm --filter @healthprovida/hmo-portal run dev",
+    "build:hmo": "turbo run build --filter=@healthprovida/hmo-portal",
+    "lint:hmo": "turbo run lint --filter=@healthprovida/hmo-portal"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
