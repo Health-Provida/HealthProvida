@@ -15,6 +15,11 @@ export const cors = {
 };
 export const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: cors });
+export class PaymentProviderError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super("Payment provider unavailable");
+  }
+}
 export async function paystack(path: string, body?: unknown) {
   const response = await fetch("https://api.paystack.co" + path, {
     method: body ? "POST" : "GET",
@@ -24,9 +29,9 @@ export async function paystack(path: string, body?: unknown) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const result = await response.json();
-  if (!response.ok || !result.status)
-    throw new Error("Payment provider unavailable");
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.status)
+    throw new PaymentProviderError(response.status, result?.code ?? "provider_error");
   return result.data;
 }
 export async function settle(

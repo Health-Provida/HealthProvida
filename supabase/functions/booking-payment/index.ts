@@ -1,7 +1,8 @@
-import { cors, db, json, paystack, settle } from "../_shared/services.ts";
+import { cors, db, env, json, paystack, settle, PaymentProviderError } from "../_shared/services.ts";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  let test = false;
   try {
     const client = db();
     const {
@@ -12,6 +13,10 @@ Deno.serve(async (req) => {
     );
     if (error || !user?.email) return json({ error: "Sign in to book" }, 401);
     const body = await req.json();
+    // Automated checkout tests must fail before reserving a slot on live keys.
+    if (body.testModeOnly === true && !env("PAYSTACK_SECRET_KEY").startsWith("sk_test_"))
+      return json({ error: "Paystack test mode is required." }, 409);
+    test = body.testModeOnly === true;
     const imaging =
       body.action === "verify"
         ? String(body.reference).startsWith("IMG-")
@@ -107,7 +112,10 @@ Deno.serve(async (req) => {
       if (error) throw error;
     }
     return json({ accessCode, reference: c.reference });
-  } catch {
+  } catch (error) {
+    if (test && error instanceof PaymentProviderError)
+      return json({ error: "Paystack test checkout failed", status: error.status, code: error.code }, 502);
+    if (test) return json({error: "Test checkout failed", stage: error instanceof TypeError ? "transport" : "server"}, 502);
     return json(
       {
         error:
