@@ -21,7 +21,10 @@
     "lint:super-admin": "turbo run lint --filter=@healthprovida/super-admin-portal",
     "typecheck": "turbo run typecheck",
     "preview": "turbo run preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:imaging-center": "pnpm --filter @healthprovida/imaging-center-portal run dev",
+    "build:imaging-center": "turbo run build --filter=@healthprovida/imaging-center-portal",
+    "lint:imaging-center": "turbo run lint --filter=@healthprovida/imaging-center-portal"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

@@ -89,6 +89,7 @@ function App() {
 
               <Route path="/provider/*" element={<LegacyPortalRedirect portal="provider" />} />
               <Route path="/lab/*" element={<LegacyPortalRedirect portal="lab" />} />
+              <Route path="/imaging-center/*" element={<LegacyPortalRedirect portal="imaging-center" />} />
               <Route path="/admin/*" element={<LegacyPortalRedirect portal="admin" />} />
 
               {/* Standalone pages (no header/footer) */}

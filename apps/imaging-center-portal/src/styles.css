@@ -2,8 +2,7 @@
  * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
  * - Keep every @import in this top block, above @theme and the rest of the file. Install an
  *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in the head() of
- *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ *   build resolves @import from the filesystem. Load those with a <link> in index.html and name the family in a --font-* token in @theme inline below.
  */
 @import "tailwindcss" source(none);
 @source "../src";
@@ -300,3 +299,9 @@ button, input, select, textarea { font: inherit; }
 @media (max-width: 1050px) { .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .topbar { padding: 0 20px; } .page-body { padding: 24px 20px 40px; } }
 @media (max-width: 760px) { .portal-sidebar { position: fixed; inset: 0 auto 0 0; width: 252px; transform: translateX(-105%); box-shadow: none; } .portal-sidebar.mobile-open { transform: translateX(0); box-shadow: 12px 0 30px color-mix(in oklab, var(--foreground) 12%, transparent); } .portal-sidebar.is-collapsed { width: 252px; flex-basis: 252px; } .portal-sidebar.is-collapsed .sidebar-brand img { width: 178px; height: auto; object-position: center; } .portal-sidebar.is-collapsed .nav-item span, .portal-sidebar.is-collapsed .nav-section-label, .portal-sidebar.is-collapsed .sidebar-workspace-copy, .portal-sidebar.is-collapsed .sidebar-footer-copy { display: initial; } .mobile-menu-button { display: inline-grid; } .topbar { height: 62px; padding: 0 14px; gap: 9px; } .topbar-left, .topbar-right { gap: 8px; } .topbar-search { width: min(210px, 38vw); padding: 8px; } .topbar-search input { min-width: 0; } .topbar-user-copy { display: none; } .page-body { padding: 21px 14px 34px; } .page-title { font-size: 22px; } .dashboard-grid { grid-template-columns: 1fr; } .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .metric-card { min-height: 108px; padding: 13px; } .metric-value { font-size: 21px; } .simple-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .page-heading { align-items: flex-start; } .heading-actions { justify-content: flex-end; } }
 @media (max-width: 480px) { .page-heading { flex-direction: column; } .heading-actions { width: 100%; } .heading-actions .btn { flex: 1; } .form-grid, .simple-grid { grid-template-columns: 1fr; } .topbar-search { width: 34vw; } .topbar-search input { font-size: 10px; } .user-pill .user-avatar { width: 31px; height: 31px; } .page-title { font-size: 20px; } }
+
+button:disabled {opacity:.55;cursor:not-allowed}
+.form-field {font-size:12px}
+.form-field .field {min-width:0;width:100%}
+.data-table td {max-width:230px;overflow-wrap:anywhere}
+.dialog-body {font-size:12px;overflow-wrap:anywhere}

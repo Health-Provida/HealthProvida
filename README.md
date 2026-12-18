@@ -1,36 +1,37 @@
 # HealthProvida Monorepo
 
-HealthProvida connects patients in Nigeria with healthcare providers and diagnostic laboratories. The pnpm workspace contains four React and TypeScript portals built with Vite and coordinated by Turborepo.
+HealthProvida connects patients in Nigeria with healthcare providers and diagnostic laboratories. The pnpm workspace contains five React and TypeScript portals built with Vite and coordinated by Turborepo.
 
 | Portal | Main workflows | Local URL | Production URL |
 | --- | --- | --- | --- |
 | Patient (`apps/patient-portal`) | Clinic discovery, appointment booking and checkout, messaging, lab results, and partner applications | `http://localhost:8080/` | `https://healthprovida.com/` |
 | Provider (`apps/provider-portal`) | Appointments, encounters, patient messaging, and clinic schedules | `http://localhost:5175/provider/` | `https://healthprovida.com/provider/` |
 | Lab (`apps/lab-portal`) | Diagnostic orders, samples, test catalogues, and result publishing | `http://localhost:5174/lab/` | `https://healthprovida.com/lab/` |
-| Super Admin (`apps/super-admin-portal`) | Partner verification and application review, moderation, and audit logs | `http://localhost:5176/admin/` | `https://healthprovida.com/admin/` |
+| [Imaging Centre](apps/imaging-center-portal/README.md) | Scan bookings, scheduling, orders, reports, and team access | `http://localhost:5176/imaging-center/` | `https://healthprovida.com/imaging-center/` |
+| Super Admin (`apps/super-admin-portal`) | Partner verification and application review, moderation, and audit logs | `http://localhost:5177/admin/` | `https://healthprovida.com/admin/` |
 
-The patient portal uses React 18, React Router 6, and Tailwind CSS 3. The provider, lab, and super-admin portals use React 19, React Router 7, and Tailwind CSS 4. Shared Supabase code and types live in `packages/supabase` and `packages/types`. Database migrations, Edge Functions, and backend tests live in `supabase/`.
+The patient portal uses React 18, React Router 6, and Tailwind CSS 3. The provider, lab, imaging centre, and super-admin portals use React 19, React Router 7, and Tailwind CSS 4. Shared Supabase code and types live in `packages/supabase` and `packages/types`. Database migrations, Edge Functions, and backend tests live in `supabase/`.
 
 ## Local development
 
 Use Node.js 22.12 or newer and pnpm 12.16.1, as pinned in [package.json](package.json). From the repository root, run `pnpm install`.
 
-Create a `.env.local` file in each portal directory you want to run. Use the same Supabase project for portals that participate in the same workflow.
+The imaging centre reads the repository root `.env` or `.env.local`. For the other portals, create a `.env.local` file in each portal directory. Use the same Supabase project for portals that participate in the same workflow.
 
 ```dotenv
 VITE_SUPABASE_URL=
 VITE_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-The provider, lab, and super-admin portals also accept `VITE_SUPABASE_ANON_KEY` as a fallback. Set `VITE_GOOGLE_MAPS_API_KEY` in the patient portal to enable Google Maps features. Keep service-role keys and payment or notification secrets in the backend environment.
+The provider, lab, imaging centre, and super-admin portals also accept `VITE_SUPABASE_ANON_KEY` as a fallback. Set `VITE_GOOGLE_MAPS_API_KEY` in the patient portal to enable Google Maps features. Keep service-role keys and payment or notification secrets in the backend environment.
 
-Run `pnpm dev` to start all four portals, or use the individual commands below. Use an account with the appropriate Supabase role to access a partner or admin portal.
+Run `pnpm dev` to start all five portals, or use the individual commands below. Use an account with the appropriate Supabase role to access a partner or admin portal.
 
 | Task | Whole workspace | Individual portal |
 | --- | --- | --- |
-| Development server | `pnpm dev` | `pnpm dev:patient`, `pnpm dev:provider`, `pnpm dev:lab`, `pnpm dev:super-admin` |
-| Production build | `pnpm build` | `pnpm build:patient`, `pnpm build:provider`, `pnpm build:lab`, `pnpm build:super-admin` |
-| Lint | `pnpm lint` | `pnpm lint:patient`, `pnpm lint:provider`, `pnpm lint:lab`, `pnpm lint:super-admin` |
+| Development server | `pnpm dev` | `pnpm dev:patient`, `pnpm dev:provider`, `pnpm dev:lab`, `pnpm dev:imaging-center`, `pnpm dev:super-admin` |
+| Production build | `pnpm build` | `pnpm build:patient`, `pnpm build:provider`, `pnpm build:lab`, `pnpm build:imaging-center`, `pnpm build:super-admin` |
+| Lint | `pnpm lint` | `pnpm lint:patient`, `pnpm lint:provider`, `pnpm lint:lab`, `pnpm lint:imaging-center`, `pnpm lint:super-admin` |
 | Type checking | `pnpm typecheck` | |
 | Build preview | `pnpm preview` | |
 

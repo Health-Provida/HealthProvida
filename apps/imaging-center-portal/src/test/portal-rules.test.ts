@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canRecordAttendance, isPdfResult, nextOrderStatus } from "@/lib/portal-rules";
+import {
+  canPerformScan,
+  canRecordAttendance,
+  isPdfResult,
+  nextOrderStatus,
+} from "@/lib/portal-rules";
 
 describe("imaging portal operational rules", () => {
   it("allows attendance to be recorded from 15 minutes after the scan slot", () => {
@@ -15,6 +20,12 @@ describe("imaging portal operational rules", () => {
     expect(canRecordAttendance("Cancelled", start, new Date("2026-12-17T10:00:00"))).toBe(false);
   });
 
+  it("requires check-in or recorded attendance before performing a scan", () => {
+    expect(canPerformScan("Checked in")).toBe(true);
+    expect(canPerformScan("Attended")).toBe(true);
+    for (const status of ["Confirmed", "Rescheduled", "Cancelled", "No-show", undefined] as const)
+      expect(canPerformScan(status)).toBe(false);
+  });
   it("only advances imaging orders through the supported lifecycle", () => {
     expect(nextOrderStatus("New")).toBe("Accepted");
     expect(nextOrderStatus("Accepted")).toBe("Scan performed");

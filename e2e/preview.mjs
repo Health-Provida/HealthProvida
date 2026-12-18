@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 const portals = {
+  "imaging-center":"imaging-center-portal",
   admin: "super-admin-portal",
   lab: "lab-portal",
   provider: "provider-portal",

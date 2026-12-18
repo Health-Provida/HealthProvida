@@ -14,7 +14,7 @@ for (const width of [320, 390, 768]) {
     } else await expect(nav).toBeHidden();
   });
 }
-for (const portal of ["admin", "provider", "lab"]) {
+for (const portal of ["admin", "provider", "lab", "imaging-center"]) {
   test(
     portal + " deep link and offline recovery",
     async ({ page, context }) => {

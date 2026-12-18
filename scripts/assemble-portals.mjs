@@ -5,6 +5,7 @@ for (const [name, app] of Object.entries({
   patient: "patient-portal",
   provider: "provider-portal",
   lab: "lab-portal",
+  "imaging-center": "imaging-center-portal",
   admin: "super-admin-portal",
 })) {
   await cp(`apps/${app}/dist`, `dist/_portals/${name}`, { recursive: true });

@@ -20,6 +20,14 @@
       "destination": "/_portals/lab/index.html"
     },
     {
+      "source": "/imaging-center/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
+      "destination": "/_portals/imaging-center/:asset"
+    },
+    {
+      "source": "/imaging-center/:path*",
+      "destination": "/_portals/imaging-center/index.html"
+    },
+    {
       "source": "/admin/:asset(.*\\.(?:js|css|png|webp|svg|jpe?g|ico|woff2?|txt|html|gif|json|avif|ttf|map))",
       "destination": "/_portals/admin/:asset"
     },
