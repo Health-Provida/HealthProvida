@@ -33,7 +33,7 @@ import type { AdminAction, EcosystemEvent, Kpi } from "@/lib/types";
 const chartTooltip = {
   contentStyle: {
     borderRadius: 8,
-    border: "1px solid hsl(var(--border))",
+    border: "1px solid var(--border)",
     fontSize: 12,
   },
 } as const;
@@ -277,7 +277,7 @@ export default function Dashboard() {
                 <Area
                   type="monotone"
                   dataKey="bookings"
-                  stroke="var(--color-primary)"
+                  stroke="var(--color-chart-1)"
                   fill="url(#gBookings)"
                   strokeWidth={2}
                   name="Bookings"
@@ -285,7 +285,8 @@ export default function Dashboard() {
                 <Area
                   type="monotone"
                   dataKey="encounters"
-                  stroke="var(--color-brand-blue)"
+                  stroke="var(--color-chart-2)"
+                  strokeDasharray="5 3"
                   fill="transparent"
                   strokeWidth={2}
                   name="Encounters"
@@ -311,7 +312,7 @@ export default function Dashboard() {
                 <Line
                   type="monotone"
                   dataKey="minutes"
-                  stroke="var(--color-brand-blue)"
+                  stroke="var(--color-chart-2)"
                   strokeWidth={2}
                   dot={false}
                   name="Minutes"

@@ -107,7 +107,7 @@ function StarRating({ rating }: { rating: number }) {
       {[1, 2, 3, 4, 5].map((s) => (
         <Star
           key={s}
-          className={`h-3.5 w-3.5 ${s <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
+          className={`h-3.5 w-3.5 ${s <= rating ? "fill-foreground text-foreground" : "text-muted-foreground/30"}`}
         />
       ))}
       <span className="ml-1 text-sm text-muted-foreground">{rating.toFixed(1)}</span>

@@ -1,9 +1,9 @@
 import { cn } from "@/lib/utils";
 
 const tones: Record<string, string> = {
-  positive: "bg-success/12 text-success border-success/25",
-  warning: "bg-warning/15 text-warning-foreground border-warning/35",
-  danger: "bg-destructive/10 text-destructive border-destructive/25",
+  positive: "bg-primary text-primary-foreground border-primary",
+  warning: "bg-muted text-foreground border-dashed border-muted-foreground",
+  danger: "bg-card text-foreground border-foreground",
   info: "bg-info/10 text-info border-info/25",
   neutral: "bg-muted text-muted-foreground border-border",
 };

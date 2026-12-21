@@ -44,7 +44,7 @@ function NavLink({
       className={cn(
         "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
         isActive
-          ? "bg-primary/10 text-primary font-medium"
+          ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
           : "text-sidebar-foreground/80 hover:bg-sidebar-accent",
       )}
     >
@@ -58,17 +58,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
-        <img src={BRAND_ICON} alt="" className="h-8 w-8 rounded-md object-contain" />
+        <img src={BRAND_ICON} alt="" className="h-8 w-8 rounded-md bg-white object-contain grayscale" />
         <div className="leading-tight">
           <p className="text-sm font-semibold text-sidebar-foreground">Health Provida</p>
-          <p className="text-[11px] text-muted-foreground">Super Admin Portal</p>
+          <p className="text-[11px] text-sidebar-foreground/65">Super Admin Portal</p>
         </div>
       </div>
       <ScrollArea className="flex-1">
         <nav className="space-y-5 px-3 py-4">
           {navGroups.map((group) => (
             <div key={group.label}>
-              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/65">
                 {group.label}
               </p>
               <ul className="space-y-0.5">
@@ -140,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-2 top-3"
+              className="absolute right-2 top-3 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
             >
@@ -247,7 +247,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <footer className="mx-auto w-full max-w-[1400px] px-4 pb-8 md:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
-              <img src={BRAND_LOGO} alt="Health Provida" className="h-4 w-auto object-contain" />
+              <img src={BRAND_LOGO} alt="Health Provida" className="h-4 w-auto object-contain grayscale" />
               Internal governance console
             </span>
             <span>NDPR-compliant · Lagos, Nigeria</span>

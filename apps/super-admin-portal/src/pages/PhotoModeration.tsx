@@ -136,13 +136,13 @@ const categoryLabels: Record<string, string> = {
 function statusColor(s: string) {
   switch (s) {
     case "approved":
-      return "bg-green-100 text-green-700 border-green-200";
+      return "bg-primary text-primary-foreground border-primary";
     case "rejected":
-      return "bg-red-100 text-red-700 border-red-200";
+      return "bg-card text-foreground border-foreground";
     case "reshoot_requested":
-      return "bg-amber-100 text-amber-700 border-amber-200";
+      return "bg-muted text-foreground border-dashed border-muted-foreground";
     default:
-      return "bg-blue-100 text-blue-700 border-blue-200";
+      return "bg-info/10 text-info border-info/25";
   }
 }
 
@@ -239,8 +239,8 @@ export default function PhotoModeration() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Card>
           <CardContent className="flex items-center gap-3 pt-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
-              <Camera className="h-5 w-5 text-blue-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+              <Camera className="h-5 w-5 text-foreground" />
             </div>
             <div>
               <p className="text-2xl font-bold">{images.length}</p>
@@ -250,8 +250,8 @@ export default function PhotoModeration() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 pt-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
-              <Clock className="h-5 w-5 text-amber-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+              <Clock className="h-5 w-5 text-foreground" />
             </div>
             <div>
               <p className="text-2xl font-bold">{pendingCount}</p>
@@ -261,8 +261,8 @@ export default function PhotoModeration() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 pt-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
-              <CheckCircle2 className="h-5 w-5 text-green-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+              <CheckCircle2 className="h-5 w-5 text-foreground" />
             </div>
             <div>
               <p className="text-2xl font-bold">{approvedCount}</p>
@@ -272,8 +272,8 @@ export default function PhotoModeration() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-3 pt-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100">
-              <XCircle className="h-5 w-5 text-red-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+              <XCircle className="h-5 w-5 text-foreground" />
             </div>
             <div>
               <p className="text-2xl font-bold">{rejectedCount}</p>
@@ -383,7 +383,7 @@ export default function PhotoModeration() {
                         <>
                           <Button
                             size="sm"
-                            className="h-7 flex-1 bg-green-600 text-xs hover:bg-green-700"
+                            className="h-7 flex-1 text-xs"
                             onClick={() => handleAction(img, "approved")}
                           >
                             <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -479,7 +479,7 @@ export default function PhotoModeration() {
           <DialogFooter className="flex-col gap-2 sm:flex-row">
             <Button
               variant="outline"
-              className="border-amber-300 text-amber-700 hover:bg-amber-50"
+              className="border-foreground text-foreground hover:bg-muted"
               disabled={mutation.isPending}
               onClick={() => selectedImage && handleAction(selectedImage, "reshoot_requested")}
             >
@@ -495,7 +495,6 @@ export default function PhotoModeration() {
               Reject
             </Button>
             <Button
-              className="bg-green-600 hover:bg-green-700"
               disabled={mutation.isPending}
               onClick={() => selectedImage && handleAction(selectedImage, "approved")}
             >

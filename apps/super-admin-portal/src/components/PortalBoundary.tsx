@@ -12,7 +12,7 @@ function NetworkStatus() {
     };
   }, []);
   return offline ? (
-    <aside role="status" className="bg-amber-100 p-2 text-center text-sm text-amber-950">
+    <aside role="status" className="bg-primary p-2 text-center text-sm text-primary-foreground">
       You are offline. Some features may be unavailable.
     </aside>
   ) : null;

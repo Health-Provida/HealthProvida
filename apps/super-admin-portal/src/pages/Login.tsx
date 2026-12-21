@@ -127,7 +127,7 @@ export default function Login() {
       <div className="flex flex-1 items-center justify-center px-4 pb-16">
         <div className="w-full max-w-md">
           <Card className="overflow-hidden shadow-lg">
-            <div className="h-1.5 bg-gradient-to-r from-primary via-primary/70 to-brand-blue" />
+            <div className="h-1.5 bg-primary" />
 
             <CardHeader className="pb-3 text-center">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
