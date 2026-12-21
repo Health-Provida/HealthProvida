@@ -17,6 +17,19 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     return <Navigate to="/login" replace />;
   }
 
-  if (!labId) return <main className="p-8">An active laboratory staff assignment is required. <button onClick={signOut}>Sign out</button></main>;
+  if (!labId)
+    return (
+      <main className="mx-auto max-w-lg p-8">
+        <h1 className="text-xl font-bold">Laboratory access</h1>
+        <p className="my-4">
+          No active staff assignment was found. If you applied, you can access the dashboard once
+          your laboratory is approved.
+        </p>
+        <button className="mr-6 underline" onClick={() => window.location.reload()}>
+          Check access again
+        </button>
+        <button onClick={signOut}>Sign out</button>
+      </main>
+    );
   return <>{children}</>;
 }

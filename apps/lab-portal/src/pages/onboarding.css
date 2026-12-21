@@ -1,0 +1,114 @@
+@import url("https://fonts.googleapis.com/css2?family=Rubik:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
+.onboard {
+  min-height: 100vh;
+  background: #f5faf6;
+  color: #142c22;
+  font:
+    15px/1.6 "Plus Jakarta Sans",
+    system-ui,
+    sans-serif;
+  .wrap {
+    width: min(1160px, 92%);
+    margin: auto;
+  }
+  header {
+    background: white;
+    border-bottom: 1px solid #dae5dd;
+  }
+  section {
+    padding-block: clamp(36px, 5vw, 78px);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: Rubik, system-ui, sans-serif;
+    font-weight: 600;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    margin: 12px 0 20px;
+  }
+  h2 {
+    font-size: clamp(26px, 3vw, 36px);
+  }
+  h3 {
+    font-size: 19px;
+    margin-bottom: 10px;
+  }
+  small {
+    font-weight: 700;
+    color: #006d3c;
+    font-size: 13px;
+  }
+  p {
+    color: #47594e;
+    overflow-wrap: anywhere;
+  }
+  a,
+  button {
+    color: #006d3c;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  a:hover,
+  button:hover {
+    text-decoration: underline;
+  }
+  .action {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    background: #006d3c;
+    color: white;
+    padding: 13px 20px;
+    border-radius: 9px;
+  }
+  .action:hover {
+    background: #00532e;
+    text-decoration: none;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  article {
+    border: 1px solid #dce7df;
+    background: white;
+    padding: clamp(16px, 3vw, 30px);
+    border-radius: 16px;
+    min-width: 0;
+  }
+  label {
+    font-weight: 600;
+    font-size: 14px;
+    min-width: 0;
+  }
+  input:not([type="checkbox"]),
+  select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin-top: 5px;
+    border: 1px solid #bfcfc5;
+    border-radius: 8px;
+    padding: 10px;
+    background: white;
+    font-weight: 400;
+    font-size: 16px;
+  }
+  input[type="checkbox"] {
+    accent-color: #006d3c;
+    width: 17px;
+    height: 17px;
+    vertical-align: middle;
+  }
+  input:disabled {
+    opacity: 0.45;
+  }
+  .fields {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  }
+}

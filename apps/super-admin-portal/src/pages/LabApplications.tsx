@@ -2,8 +2,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
 
 export default function LabApplications() {
+  const { role } = useAuth();
   const cache = useQueryClient();
   const applications = useQuery({
     queryKey: ["lab-applications"],
@@ -28,7 +30,14 @@ export default function LabApplications() {
         .single();
       if (error) throw error;
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ["lab-applications"] }),
+    onSuccess: (_, { status }) => {
+      toast.success(
+        status === "approved"
+          ? "Laboratory approved. The applicant now has laboratory admin access."
+          : "Application rejected.",
+      );
+      return cache.invalidateQueries({ queryKey: ["lab-applications"] });
+    },
     onError: () => toast.error("Unable to record application decision"),
   });
   return (
@@ -45,6 +54,7 @@ export default function LabApplications() {
           <p>
             {a.contact_person_name} · {a.email} · {a.phone}
           </p>
+          <p>{[a.lab_type, a.website].filter(Boolean).join(" · ")}</p>
           <h3 className="mt-3 font-medium">Branches and operating hours</h3>
           {a.branches.map(
             (
@@ -53,6 +63,7 @@ export default function LabApplications() {
                 address: string;
                 city: string;
                 state: string;
+                phone?: string;
                 operating_hours: {
                   day: string;
                   isOpen: boolean;
@@ -64,7 +75,7 @@ export default function LabApplications() {
             ) => (
               <div key={i} className="mb-2">
                 <p>
-                  {b.name} · {[b.address, b.city, b.state].filter(Boolean).join(", ")}
+                  {b.name} · {[b.address, b.city, b.state, b.phone].filter(Boolean).join(", ")}
                 </p>
                 <p>
                   {b.operating_hours
@@ -78,6 +89,10 @@ export default function LabApplications() {
           )}
           <h3 className="font-medium">Test catalogue</h3>
           <p>
+            Home collection {a.home_collection ? "available" : "unavailable"}
+            {a.turnaround_time_hours && ` · Within ${a.turnaround_time_hours} hours`}
+          </p>
+          <p>
             {[...a.test_catalog.selected_categories, ...a.test_catalog.selected_tests].join(", ")}
           </p>
           {a.test_catalog.custom_tests.map(
@@ -87,18 +102,22 @@ export default function LabApplications() {
               </p>
             ),
           )}
-          <div className="flex gap-2">
-            {["approved", "rejected"].map((status) => (
-              <Button
-                key={status}
-                variant="outline"
-                disabled={review.isPending}
-                onClick={() => review.mutate({ id: a.id, status })}
-              >
-                {status === "approved" ? "Approve application" : "Reject application"}
-              </Button>
-            ))}
-          </div>
+          {role === "super_admin" ? (
+            <div className="flex gap-2">
+              {["approved", "rejected"].map((status) => (
+                <Button
+                  key={status}
+                  variant="outline"
+                  disabled={review.isPending}
+                  onClick={() => review.mutate({ id: a.id, status })}
+                >
+                  {status === "approved" ? "Approve application" : "Reject application"}
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <p>Only a super admin can review this application.</p>
+          )}
         </details>
       ))}
     </section>

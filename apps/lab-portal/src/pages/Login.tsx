@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,8 @@ import { toast } from "sonner";
 
 export default function Login() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const applying = params.get("next") === "register";
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"email" | "otp">("email");
@@ -23,7 +25,16 @@ export default function Login() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({ email, options:{shouldCreateUser:false} });
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        shouldCreateUser: applying,
+        emailRedirectTo: new URL(
+          import.meta.env.BASE_URL + (applying ? "register" : "dashboard"),
+          location.origin,
+        ).href,
+      },
+    });
     setLoading(false);
     if (error) {
       toast.error(error.message);
@@ -33,12 +44,12 @@ export default function Login() {
     }
   }
 
-  async function handleVerifyOtp() {
-    if (!supabase) return;
+  async function handleVerifyOtp(token: string) {
+    if (!supabase || loading) return;
     setLoading(true);
     const { error } = await supabase.auth.verifyOtp({
-      email,
-      token: otp,
+      email: email.trim(),
+      token,
       type: "email",
     });
     setLoading(false);
@@ -47,7 +58,7 @@ export default function Login() {
       setOtp("");
     } else {
       toast.success("Signed in successfully.");
-      navigate("/dashboard", { replace: true });
+      navigate(applying ? "/register" : "/dashboard", { replace: true });
     }
   }
 
@@ -58,10 +69,14 @@ export default function Login() {
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
             <Microscope className="h-6 w-6 text-primary" />
           </div>
-          <CardTitle className="text-2xl">Laboratory sign in</CardTitle>
+          <CardTitle className="text-2xl">
+            {applying ? "Sign in to register your laboratory" : "Laboratory sign in"}
+          </CardTitle>
           <CardDescription>
             {step === "email"
-              ? "Sign in with your staff email to continue"
+              ? applying
+                ? "Use your work email to sign in or create an account."
+                : "Sign in with your staff email to continue"
               : `Enter the 6-digit code sent to ${email}`}
           </CardDescription>
         </CardHeader>
@@ -101,8 +116,7 @@ export default function Login() {
                   onChange={(value) => {
                     setOtp(value);
                     if (value.length === 6) {
-                      // Auto-submit when all digits entered
-                      setTimeout(() => handleVerifyOtp(), 0);
+                      void handleVerifyOtp(value);
                     }
                   }}
                   autoFocus
@@ -120,7 +134,7 @@ export default function Login() {
 
               <Button
                 className="w-full"
-                onClick={handleVerifyOtp}
+                onClick={() => handleVerifyOtp(otp)}
                 disabled={loading || otp.length < 6}
               >
                 {loading ? "Verifying…" : "Verify & sign in"}
@@ -139,6 +153,12 @@ export default function Login() {
               </Button>
             </div>
           )}
+          <Link
+            className="block mt-5 text-center text-sm underline"
+            to={applying ? "/" : "/register"}
+          >
+            {applying ? "Back to overview" : "Register your laboratory"}
+          </Link>
         </CardContent>
       </Card>
     </div>
