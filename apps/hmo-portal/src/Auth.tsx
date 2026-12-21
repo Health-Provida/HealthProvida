@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
-import { client } from "./data";
+import { client, rpc } from "./data";
 
 function AuthPanel({
   title,
@@ -361,7 +361,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setTimeout(async () => {
         if (current !== sequence) return;
         try {
-          const { data: allowed, error } = await client.rpc("hmo_can_sign_in");
+          const { data: allowed, error } = await rpc("hmo_can_sign_in");
           if (error) throw error;
           if (current !== sequence) return;
           if (!allowed) {

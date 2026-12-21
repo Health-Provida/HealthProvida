@@ -18,7 +18,13 @@ module.exports = async function fixture() {
  create table contact_messages(sender_name text,sender_email text,sender_type text check(sender_type in ('patient','provider')),subject text,message text);
  `);
   await db.exec(
-    readFileSync("supabase/migrations/20261220_hmo_portal.sql", "utf8"),
+    readFileSync(
+      require("node:path").join(
+        __dirname,
+        "../migrations/20261220_hmo_portal.sql",
+      ),
+      "utf8",
+    ),
   );
   await db.exec(`
  insert into auth.users select ('00000000-0000-0000-0000-00000000000'||n)::uuid,n||'@example.invalid',now() from generate_series(1,4) n;
@@ -40,6 +46,7 @@ module.exports = async function fixture() {
  case when right(id::text,1)='3' then now() end,'verified',now(),16,5
  from appointments where right(id::text,1)<>'5';
  `);
+  await db.exec(readFileSync(require("node:path").join(__dirname,"../migrations/20261221_patient_hmo.sql"),"utf8"));
   const run = async (n, sql, params = [], aal = "aal2") =>
     db.transaction(async (tx) => {
       await tx.exec("set local role authenticated");

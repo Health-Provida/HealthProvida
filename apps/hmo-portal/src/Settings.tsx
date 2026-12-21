@@ -1,3 +1,4 @@
+import { rpc } from "./data";
 import { useWorkspace } from "./data";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ function Profile() {
   const { busy, handle, feedback } = useSubmit();
   const save = handle(
     async (form) => {
-      const { error } = await client.rpc("hmo_update_profile", {
+      const { error } = await rpc("hmo_update_profile", {
         p_name: form.get("name"),
         p_title: form.get("title"),
       });
@@ -209,7 +210,7 @@ export function Support() {
   const { busy, feedback, handle } = useSubmit();
   const send = handle(
     async (form) => {
-      const { error } = await client.rpc("hmo_contact_support", {
+      const { error } = await rpc("hmo_contact_support", {
         p_subject: form.get("subject"),
         p_message: form.get("message"),
       });

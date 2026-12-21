@@ -2,6 +2,25 @@ import { useOutletContext } from "react-router-dom";
 import { supabase } from "@healthprovida/supabase";
 
 export const client = supabase!;
+export async function rpc(name: string, args: Record<string, unknown> = {}) {
+  if (import.meta.env.DEV && import.meta.env.VITE_HMO_DEMO_ID) {
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    if (session && session.user.id === import.meta.env.VITE_HMO_DEMO_ID) {
+      const res = await fetch("/hmo/__demo", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + session.access_token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name, args }),
+      });
+      return res.json();
+    }
+  }
+  return client.rpc(name, args);
+}
 export type Account = {
   name: string;
   title: string;
@@ -50,7 +69,7 @@ export async function workspace(
   { start, end }: Period,
   reference?: string,
 ): Promise<Workspace> {
-  const { data, error } = await client.rpc("hmo_workspace", {
+  const { data, error } = await rpc("hmo_workspace", {
     p_start: start,
     p_end: end,
     p_reference: reference ?? null,
