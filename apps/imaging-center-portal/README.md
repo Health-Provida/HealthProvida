@@ -4,11 +4,23 @@ The portal is a Vite SPA with React Router, React Query and the workspace Supaba
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the **repository root** environment or in the build environment. Never put a service-role key in these variables.
 
+## Registration
+
+The public landing page is at `/imaging-center/`. Applicants sign in or create a Supabase account at `/imaging-center/register`. Allow the full registration URL in Supabase Auth redirect settings for each deployment. Save progress stores a draft in the current browser, keyed by account. Avoid saving drafts on shared devices. Files go to the existing private `registration-documents` bucket as soon as they are selected.
+
+The [registration function](../../supabase/functions/imaging-registration/index.ts) needs the existing provider approval and correction workflows, the imaging tables below and the standard Supabase Edge Function environment. Deploy with `supabase functions deploy imaging-registration` from the linked workspace. Keep JWT verification enabled. Deploy the imaging and Super Admin frontends together.
+
+Each submission creates one pending Diagnostic Center application per branch in a single transaction. The seven operating days retain the provider format. A versioned eighth JSON entry holds the imaging details and shared submission ID. The existing approval RPC imports only entries with an `isOpen` property. Keep that filter when updating the RPC. Document paths stay in the private application record.
+
+Review imaging submissions in **Super Admin → Provider applications**. The updated reviewer screen uses the function to approve and enroll each branch in one transaction. Calling the generic approval RPC directly skips imaging enrollment. Services start unconfirmed. Owners must confirm their catalog before patients can book. Walk-in-only locations start paused.
+
+Run `pnpm --filter @healthprovida/imaging-center-portal test` and build the portal before running `pnpm exec playwright test e2e/imaging-registration.spec.ts e2e/imaging-center.spec.ts`. Browser tests mock Supabase.
+
 ## Provisioning
 
 The [imaging migration](../../supabase/migrations/20261218_imaging_center.sql) depends on the existing Health Provida clinic, profile, review, contact message, Supabase Auth and Storage schemas. Apply it once per environment, then apply [patient imaging](../../supabase/migrations/20261219_patient_imaging.sql) and deploy the shared `booking-payment` and `paystack-webhook` Edge Functions. It creates no users, clinic memberships, or patient records.
 
-An administrator must explicitly enrol each existing clinic after checking the clinic ID and owner. In a trusted SQL session, replace the placeholder below with the approved numeric ID. The clinic must be active and its owner must have an active profile.
+For pre-existing clinics only, an administrator can enrol a clinic after checking the clinic ID and owner. In a trusted SQL session, replace the placeholder below with the approved numeric ID. The clinic must be active and its owner must have an active profile.
 
 ```sql
 insert into public.imaging_centers (clinic_id)

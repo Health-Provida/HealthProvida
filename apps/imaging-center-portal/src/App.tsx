@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@healthprovida/supabase";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, Link } from "react-router-dom";
+const Landing = lazy(() => import("./pages/Landing"));
+const Registration = lazy(() => import("./pages/Registration"));
 import { db, centers, loadPortal, loadWorkflow } from "./lib/api";
 const Shell = lazy(() => import("./components/Shell"));
 import { toast } from "sonner";
@@ -22,11 +24,13 @@ function Card({ children }: { children: ReactNode }) {
     </main>
   );
 }
-function Login() {
+function Login({ signup = false }: { signup?: boolean }) {
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
     <Card>
+      <h2 className="mb-4 font-semibold">{signup ? "Create your provider account" : "Sign in"}</h2>
       <form
         className="grid gap-4"
         onSubmit={async (e) => {
@@ -34,11 +38,28 @@ function Login() {
           const form = new FormData(e.currentTarget);
           setBusy(true);
           try {
-            const { error } = await db().auth.signInWithPassword({
+            setError("");
+            setNotice("");
+            const credentials = {
               email: String(form.get("email")).trim(),
               password: String(form.get("password")),
-            });
-            if (error) setError(error.message);
+            };
+            const { data, error } = signup
+              ? await db().auth.signUp({
+                  ...credentials,
+                  options: {
+                    emailRedirectTo: window.location.origin + import.meta.env.BASE_URL + "register",
+                    data: { first_name: form.get("first"), last_name: form.get("last") },
+                  },
+                })
+              : await db().auth.signInWithPassword(credentials);
+            if (signup && error && /error sending confirmation email/i.test(error.message)) {
+              setError(
+                "We couldn’t send the confirmation email. Check your email address and try again. If the address is correct, please try again later.",
+              );
+            } else if (error) setError(error.message);
+            else if (!data.session)
+              setNotice("Check your email to confirm your account, then sign in to continue.");
           } catch {
             setError("Unable to connect. Please try again.");
           } finally {
@@ -46,6 +67,18 @@ function Login() {
           }
         }}
       >
+        {signup && (
+          <>
+            <label className="form-field">
+              First name
+              <input className="field" required name="first" />
+            </label>
+            <label className="form-field">
+              Last name
+              <input className="field" required name="last" />
+            </label>
+          </>
+        )}
         <label className="form-field">
           Email
           <input required className="field" autoComplete="username" name="email" type="email" />
@@ -57,7 +90,8 @@ function Login() {
             className="field"
             name="password"
             type="password"
-            autoComplete="current-password"
+            autoComplete={signup ? "new-password" : "current-password"}
+            minLength={signup ? 8 : undefined}
           />
         </label>
         {error && (
@@ -66,8 +100,17 @@ function Login() {
           </div>
         )}
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
         </button>
+        {notice && <p role="status">{notice}</p>}
+        <Link
+          className="underline"
+          to={signup ? "/login" : "/register"}
+          state={{ from: "/register" }}
+        >
+          {signup ? "Already have an account? Sign in" : "Create an account"}
+        </Link>
+        <Link to="/">Back to overview</Link>
       </form>
     </Card>
   );
@@ -103,13 +146,11 @@ function Workspace({ user }: { user: Account }) {
       : 60000,
   });
   const error = list.error ?? portal.error ?? workflow.error;
-  if (error || (!list.isPending && !center))
+  if (!error && !list.isPending && !center) return <Navigate replace to="/register" />;
+  if (error)
     return (
       <Card>
-        <p role="alert">
-          {error?.message ??
-            "This account is not linked to an active imaging centre. Contact your centre owner or Health Provida administrator."}
-        </p>
+        <p role="alert">{error.message}</p>
         <div className="dialog-actions">
           <button
             className="btn btn-secondary"
@@ -157,11 +198,29 @@ export default function App() {
     });
     return () => data.subscription.unsubscribe();
   }, [cache]);
+  if (location.pathname === "/")
+    return (
+      <Suspense fallback={<Card>Loading…</Card>}>
+        <Landing />
+      </Suspense>
+    );
   if (!supabase) return <Card>Supabase configuration is missing. Contact your administrator.</Card>;
   if (user === undefined) return <Card>Checking your session…</Card>;
   const from = location.state?.from;
   return (
     <Routes>
+      <Route
+        path="/register"
+        element={
+          user ? (
+            <Suspense fallback={<Card>Loading registration…</Card>}>
+              <Registration key={user.id} user={user} signOut={signOut} />
+            </Suspense>
+          ) : (
+            <Login signup key="signup" />
+          )
+        }
+      />
       <Route
         path="/login"
         element={

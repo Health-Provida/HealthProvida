@@ -1,0 +1,141 @@
+.registration {
+  min-height: 100dvh;
+  color: #10251d;
+  background: #f8faf9;
+  font:
+    16px/1.55 "Instrument Sans",
+    sans-serif;
+  accent-color: #064e3b;
+  overflow-wrap: anywhere;
+}
+.registration header {
+  background: white;
+  border-bottom: 1px solid #dce5df;
+}
+.registration :is(button, a, summary) {
+  color: #065f46;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.registration :is(button, a, li, li span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.registration :is(button, a):hover {
+  text-decoration: underline;
+}
+.registration .action {
+  padding: 13px 20px;
+  border-radius: 9px;
+  background: #064e3b;
+  color: white;
+}
+.registration .action:hover {
+  background: #065f46;
+}
+.registration li {
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 600;
+}
+.registration li span {
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #dce5df;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.registration li.active {
+  color: #064e3b;
+}
+.registration li.active span {
+  background: #064e3b;
+  color: white;
+}
+.registration h1,
+.registration h2 {
+  font-family: "Wix Madefor Display", sans-serif;
+  font-weight: 700;
+}
+.registration h1 {
+  font-size: clamp(27px, 5vw, 36px);
+  letter-spacing: -0.025em;
+  margin: 5px 0 8px;
+  line-height: 1.2;
+}
+.registration h2 {
+  font-size: 21px;
+  margin-bottom: 16px;
+}
+.registration section {
+  border: 1px solid #dce5df;
+  background: white;
+  border-radius: 16px;
+  padding: clamp(16px, 4vw, 32px);
+  margin: 24px 0;
+}
+.registration section p,
+.registration h1 + p {
+  color: #4b5c55;
+  margin: 6px 0;
+}
+.reg-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.registration label {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.registration :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  background: white;
+  border: 1px solid #bfc9c3;
+  border-radius: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.registration input[type="time"] {
+  width: 125px;
+  padding: 6px;
+}
+.registration input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.registration input::file-selector-button {
+  cursor: pointer;
+  color: #065f46;
+  margin-right: 10px;
+  font-weight: 600;
+}
+.registration :focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .reg-grid {
+    grid-template-columns: 1fr;
+  }
+  .registration input[type="time"] {
+    width: 110px;
+  }
+  .registration header button {
+    font-size: 13px;
+  }
+  .registration header img {
+    width: 120px;
+  }
+}
