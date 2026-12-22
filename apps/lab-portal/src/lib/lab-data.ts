@@ -1,10 +1,5 @@
 export type OrderStatus =
-  | "new"
-  | "awaiting_sample"
-  | "processing"
-  | "results_ready"
-  | "completed"
-  | "cancelled";
+  "new" | "awaiting_sample" | "processing" | "results_ready" | "completed" | "cancelled";
 
 export type SampleStatus = "awaiting" | "collected" | "processing" | "completed";
 export type ResultStatus = "pending" | "processing" | "review" | "published";
@@ -16,6 +11,10 @@ export interface TestItem {
 }
 
 export interface Order {
+  visit?: import("./lab-workflow").Visit;
+  acceptedAt?: string;
+  referral?: boolean | null;
+  cancelReason?: string;
   reference: string;
   id: string;
   patientId: string;
@@ -37,6 +36,8 @@ export interface Order {
 }
 
 export interface Sample {
+  specimen?: string;
+  collectedAt?: string;
   reference: string;
   id: string;
   orderId: string;
@@ -71,6 +72,7 @@ export interface LabResult {
 }
 
 export interface CatalogTest {
+  masterId?: number;
   id: string;
   name: string;
   category: string;
@@ -109,18 +111,17 @@ export interface ActivityItem {
   type: "info" | "success";
 }
 
-
 export const orderStatusLabel: Record<OrderStatus, string> = {
   new: "New",
-  awaiting_sample: "Awaiting Sample",
+  awaiting_sample: "Awaiting sample",
   processing: "Processing",
-  results_ready: "Results Ready",
+  results_ready: "Results ready",
   completed: "Completed",
   cancelled: "Cancelled",
 };
 
 export const sampleStatusLabel: Record<SampleStatus, string> = {
-  awaiting: "Awaiting Collection",
+  awaiting: "Awaiting collection",
   collected: "Collected",
   processing: "Processing",
   completed: "Completed",
@@ -129,12 +130,12 @@ export const sampleStatusLabel: Record<SampleStatus, string> = {
 export const resultStatusLabel: Record<ResultStatus, string> = {
   pending: "Pending",
   processing: "Processing",
-  review: "Ready for Review",
+  review: "Ready for review",
   published: "Published",
 };
 
 export const formatNaira = (value: number) =>
-  "₦" + value.toLocaleString("en-NG", { maximumFractionDigits: 0 });
+  "₦" + value.toLocaleString("en-NG", { maximumFractionDigits: 2 });
 
 export const orderTotal = (order: Order) =>
-  order.tests.reduce((sum, t) => sum + t.price, 0);
+  order.visit?.quote.total ?? order.tests.reduce((sum, t) => sum + t.price, 0);

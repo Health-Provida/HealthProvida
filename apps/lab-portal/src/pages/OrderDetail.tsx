@@ -1,4 +1,6 @@
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Intake, Specimen } from "@/components/Collection";
+import { wat } from "@/lib/lab-workflow";
+import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, MapPin, Phone, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -8,20 +10,9 @@ import { Button } from "@/components/ui/button";
 import { formatNaira, orderStatusLabel, orderTotal, type OrderStatus } from "@/lib/lab-data";
 import { useLab } from "@/lib/lab-store";
 
-const steps = ["Order received", "Sample collected", "Processing", "Result ready", "Delivered"];
-const stepIndex: Record<OrderStatus, number> = {
-  new: 0,
-  awaiting_sample: 0,
-  processing: 2,
-  results_ready: 3,
-  completed: 4,
-  cancelled: 0,
-};
-
 export default function OrderDetail() {
   const { orderId } = useParams<{ orderId: string }>();
-  const { orders, setOrderStatus, pushActivity } = useLab();
-  const navigate = useNavigate();
+  const { orders, samples, transition } = useLab();
   const order = orders.find((o) => o.id === orderId);
 
   if (!order) {
@@ -35,14 +26,7 @@ export default function OrderDetail() {
     );
   }
 
-  const advance = async (status: OrderStatus, message: string) => {
-    try { await setOrderStatus(order.id, status); }
-    catch (error) { toast.error(String(error)); return false; }
-    pushActivity({ title: message, meta: `${order.id} · just now`, type: "success" });
-    toast.success(message, { description: order.id });
-    return true;
-  };
-
+  const material = samples.filter((s) => s.orderId === order.id);
   return (
     <AppShell>
       <Link
@@ -54,60 +38,35 @@ export default function OrderDetail() {
 
       <PageHeader
         title={order.reference}
-        subtitle={`Ordered ${order.orderedAt} · ${order.payer}`}
+        subtitle={
+          wat(order.orderedAt) +
+          " · " +
+          (order.visit?.path ?? "Legacy") +
+          " · " +
+          (order.branch ?? "Main branch") +
+          " · " +
+          (order.collection === "home" ? "Home collection" : "Walk-in")
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={order.status} label={orderStatusLabel[order.status]} />
             {order.status === "new" && (
-              <>
-                <Button
-                  className="bg-brand-blue hover:bg-brand-blue/90"
-                  onClick={() => advance("awaiting_sample", "Order accepted")}
-                >
-                  Accept order
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    void advance("cancelled", "Order declined");
-                  }}
-                >
-                  Decline
-                </Button>
-              </>
-            )}
-            {order.status === "awaiting_sample" && (
               <Button
-                className="bg-brand-blue hover:bg-brand-blue/90"
-                onClick={() => advance("processing", "Sample marked as collected")}
+                disabled={order.referral === false}
+                onClick={() => void transition(order, "accept")}
               >
-                Mark sample collected
-              </Button>
-            )}
-            {order.status === "processing" && (
-              <Button
-                className="bg-brand-green hover:bg-brand-green/90"
-                onClick={async () => {
-                  if (await advance("results_ready", "Result drafts ready")) navigate("/results");
-                }}
-              >
-                Enter results
-              </Button>
-            )}
-            {order.status === "results_ready" && (
-              <Button
-                className="bg-brand-green hover:bg-brand-green/90"
-                onClick={() => advance("completed", "Result delivered to patient")}
-              >
-                Deliver result
+                Accept order
               </Button>
             )}
           </div>
         }
       />
-
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <Intake order={order} />
+          {material.map((s) => (
+            <Specimen key={s.id} order={order} sample={s} />
+          ))}
           <Surface title="Patient information">
             <dl className="grid gap-4 px-5 py-4 sm:grid-cols-2">
               <Field label="Full name" value={order.patientName} />
@@ -136,7 +95,7 @@ export default function OrderDetail() {
                 </li>
               ))}
               <li className="flex items-center justify-between bg-secondary/60 px-5 py-3.5">
-                <span className="text-[14px] font-semibold text-foreground">Total</span>
+                <span>Total · Collection {formatNaira(order.visit?.quote.fee ?? 0)}</span>
                 <span className="text-[15px] font-semibold text-brand-blue">
                   {formatNaira(orderTotal(order))}
                 </span>
@@ -150,7 +109,14 @@ export default function OrderDetail() {
                 label="Type"
                 value={order.collection === "home" ? "Home collection" : "Walk-in visit"}
               />
-              <Field label="Scheduled" value={`${order.collectionDate} · ${order.collectionTime}`} />
+              <Field
+                label="Scheduled"
+                value={
+                  order.visit
+                    ? wat(order.visit.starts) + " – " + wat(order.visit.ends)
+                    : order.collectionDate + " · " + order.collectionTime + " WAT"
+                }
+              />
               <Field
                 label={order.collection === "home" ? "Address" : "Branch"}
                 value={
@@ -171,7 +137,14 @@ export default function OrderDetail() {
 
         <Surface title="Order timeline">
           <div className="px-5 py-4">
-            <Timeline steps={steps} currentIndex={stepIndex[order.status]} />
+            <ol className="space-y-4">
+              <li>Placed · {wat(order.orderedAt)}</li>
+              {order.acceptedAt && <li>Accepted · {wat(order.acceptedAt)}</li>}
+              <li>
+                Collected · {material.filter((s) => s.collectedAt).length} of {order.tests.length}
+              </li>
+              <li>{orderStatusLabel[order.status]}</li>
+            </ol>
           </div>
         </Surface>
       </div>

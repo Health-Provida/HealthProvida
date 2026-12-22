@@ -1,96 +1,113 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { edge, rpc, type Branch } from "@/lib/lab-workflow";
 import type { User } from "@supabase/supabase-js";
 
-interface AuthState {
-  user: User | null;
-  labId: string | null;
-  currentLab: { name: string; address?: string; phone?: string } | null;
-  staffRole: string | null;
-  loading: boolean;
-  signOut: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthState | null>(null);
-
-export function AuthProvider({ children }: { children: ReactNode }) {
+type Membership = {
+  labId: string;
+  role: string;
+  owner: boolean;
+  name: string;
+  branches: Branch[] | null;
+  expires: string;
+  phone?: string;
+};
+type Identity = { verified: boolean; membership: Membership | null };
+function useSession() {
+  const cache = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
-  const [membership, setMembership] = useState<{
-    userId: string;
-    labId: string | null;
-    role: string | null;
-    currentLab: AuthState["currentLab"];
-  } | null>(null);
   const [initial, setInitial] = useState(!!supabase);
   useEffect(() => {
-    if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const sub = supabase?.auth.onAuthStateChange((event, session) => {
+      if (!session || event === "SIGNED_OUT") cache.clear();
       setUser(session?.user ?? null);
       setInitial(false);
     });
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setMembership(null);
-    if (supabase && user) {
-      supabase
-        .from("lab_staff")
-        .select("lab_id, role, lab:lab_organizations(name,phone,lab_branches(address))")
-        .eq("user_id", user.id)
-        .eq("is_active", true)
-        .order("id")
-        .limit(1)
-        .maybeSingle()
-        .then(({ data }) => {
-          const lab = data?.lab as unknown as {
-            name: string;
-            phone: string;
-            lab_branches: { address: string }[];
-          } | null;
-          if (active)
-            setMembership({
-              userId: user.id,
-              labId: data ? String(data.lab_id) : null,
-              role: data?.role ?? null,
-              currentLab: lab
-                ? { name: lab.name, phone: lab.phone, address: lab.lab_branches[0]?.address }
-                : null,
-            });
-        });
-    }
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
-
-  const staff = membership?.userId === user?.id ? membership : null;
-  const loading = initial || (!!user && !staff);
-  async function signOut() {
-    if (supabase) await supabase.auth.signOut();
+    return () => sub?.data.subscription.unsubscribe();
+  }, [cache]);
+  const identity = useQuery({
+    queryKey: ["lab-access", user?.id],
+    queryFn: () => rpc<Identity>("lab_identity"),
+    enabled: !!user,
+    refetchInterval: 30000,
+    retry: 1,
+    gcTime: 0,
+  });
+  const verified = !!user && !!identity.data?.verified && !identity.error;
+  const staff = verified ? identity.data?.membership : null;
+  const branches = staff?.branches ?? [];
+  const signOut = useCallback(async () => {
+    cache.clear();
     setUser(null);
-    setMembership(null);
-  }
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        labId: staff?.labId ?? null,
-        staffRole: staff?.role ?? null,
-        currentLab: staff?.currentLab ?? null,
-        loading,
-        signOut,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+    const forget = () => {
+      const key =
+        "sb-" + new URL(import.meta.env.VITE_SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+      for (const suffix of ["", "-code-verifier", "-user"]) localStorage.removeItem(key + suffix);
+      location.replace(import.meta.env.BASE_URL + "login");
+    };
+    if (!navigator.onLine) {
+      forget();
+      return;
+    }
+    try {
+      await edge("lab-access", { action: "logout" }).catch(() => {});
+      const result = await supabase?.auth.signOut({ scope: "local" });
+      if (result?.error) forget();
+    } catch {
+      forget();
+    }
+    cache.clear();
+  }, [cache]);
+  useEffect(() => {
+    if (!verified) return;
+    let last = Date.now(),
+      ping = 0;
+    const active = () => {
+      const now = Date.now();
+      if (now - last >= 43200000) {
+        void signOut();
+        return;
+      }
+      last = now;
+      if (now - ping < 60000) return;
+      ping = now;
+      void edge<{ ok: boolean }>("lab-access", { action: "active" })
+        .then((r) => {
+          if (!r.ok) void signOut();
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(() => {
+      if (Date.now() - last >= 43200000) void signOut();
+    }, 30000);
+    window.addEventListener("keydown", active);
+    window.addEventListener("pointerdown", active);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("keydown", active);
+      window.removeEventListener("pointerdown", active);
+    };
+  }, [verified, user?.id, signOut]);
+  return {
+    user,
+    verified,
+    branches,
+    owner: !!staff?.owner,
+    labId: staff?.labId ?? null,
+    staffRole: staff?.role ?? null,
+    currentLab: staff ? { ...staff, address: branches[0]?.address } : null,
+    loading: initial || (!!user && identity.isLoading),
+    signOut,
+    refreshAccess: () => cache.invalidateQueries({ queryKey: ["lab-access"] }),
+  };
 }
-
+const AuthContext = createContext<ReturnType<typeof useSession> | null>(null);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  return <AuthContext.Provider value={useSession()}>{children}</AuthContext.Provider>;
+}
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  if (!ctx) throw Error("Auth provider required");
   return ctx;
 }

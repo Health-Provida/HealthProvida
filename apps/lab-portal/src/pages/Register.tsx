@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { edge, message } from "@/lib/lab-workflow";
 import { Link, Navigate } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -8,6 +10,9 @@ import {
   departments,
   tests,
   submitApplication,
+  saveApplication,
+  loadApplication,
+  type Registration,
   type Application,
 } from "@/lib/application";
 import "./onboarding.css";
@@ -61,22 +66,46 @@ function field(
   );
 }
 export default function Register() {
-  const { user, loading } = useAuth();
+  const { user, loading, verified } = useAuth();
+  const record = useQuery({
+    queryKey: ["lab-application", user?.id],
+    enabled: verified,
+    queryFn: loadApplication,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
   if (loading)
     return (
       <p role="status" className="p-8">
         Checking your account…
       </p>
     );
-  return user ? (
-    <Wizard key={user.id} id={user.id} email={user.email ?? ""} />
+  if (verified && !record.data)
+    return (
+      <main className="p-8">
+        {record.error ? (
+          <button onClick={() => void record.refetch()}>
+            Unable to load the application. Retry
+          </button>
+        ) : (
+          "Opening your application…"
+        )}
+      </main>
+    );
+  return user && verified && record.data ? (
+    <Wizard key={user.id} record={record.data} email={user.email ?? ""} />
   ) : (
     <Navigate replace to="/login?next=register" />
   );
 }
-function Wizard({ id, email }: { id: string; email: string }) {
-  const [form, setForm] = useState(() => application(email));
-  const [step, setStep] = useState(0);
+function Wizard({ record, email }: { record: Registration; email: string }) {
+  const { signOut, labId } = useAuth();
+  const { draft, application: previous, config } = record;
+  const [form, setForm] = useState(() => ({ ...application(email), ...previous, ...draft?.form }));
+  const [step, setStep] = useState(draft?.step ?? 0);
+  const [resume, setResume] = useState(!previous?.stage || Boolean(draft));
+  const [saved, setSaved] = useState(!!draft);
+  const outstanding = config.checklist.filter((label) => !form.evidence?.[label]);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -84,6 +113,7 @@ function Wizard({ id, email }: { id: string; email: string }) {
   const [search, setSearch] = useState("");
   const catalog = form.test_catalog;
   function update(patch: Partial<Application>) {
+    setSaved(false);
     setForm({ ...form, ...patch });
   }
   function changeBranch(i: number, patch: Partial<ReturnType<typeof branch>>) {
@@ -142,16 +172,53 @@ function Wizard({ id, email }: { id: string; email: string }) {
     )
       return setError("Choose a department or test, or add a custom test.");
     if (step < 3) {
-      go(editing ? 3 : step + 1);
+      const next = editing ? 3 : step + 1;
+      if (!(await save(next))) return;
+      go(next);
       setEditing(false);
       return;
     }
     setBusy(true);
     try {
-      setReceipt(await submitApplication(form, id));
+      if (outstanding.length) throw Error("Attach all outstanding documents.");
+      setReceipt(await submitApplication(form));
       go(0);
-    } catch {
-      setError("We couldn’t confirm submission. Your entries are still here. Please retry.");
+    } catch (e) {
+      setError(message(e) + " Your entries are still here.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save(next: number) {
+    setBusy(true);
+    setError("");
+    try {
+      await saveApplication(form, next);
+      setSaved(true);
+      return true;
+    } catch (e) {
+      setError(message(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function upload(label: string, file?: File) {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    try {
+      const body = new FormData();
+      body.set("action", "evidence");
+      body.set("id", label);
+      body.set("file", file);
+      const doc = await edge<{ id: string }>("lab-report", body);
+      const next = { ...form, evidence: { ...form.evidence, [label]: doc.id } };
+      setForm(next);
+      await saveApplication(next, step);
+      setSaved(true);
+    } catch (e) {
+      setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -181,7 +248,7 @@ function Wizard({ id, email }: { id: string; email: string }) {
               alt="HealthProvida"
             />
           </Link>
-          {!receipt && (
+          {!receipt && resume && (
             <nav className="hidden lg:flex gap-5">
               {steps.map((s, i) => (
                 <span
@@ -194,11 +261,46 @@ function Wizard({ id, email }: { id: string; email: string }) {
               ))}
             </nav>
           )}
-          <span className="max-w-44 truncate">{email}</span>
+          <button type="button" onClick={() => void signOut()}>
+            Sign out
+          </button>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-10">
-        {receipt ? (
+        {!resume && previous ? (
+          <article className="space-y-4">
+            <small>Application progress</small>
+            <h1 className="text-3xl">{previous.stage}</h1>
+            <p>{previous.lab_name}</p>
+            <p>{previous.reason || "We’ll email updates to " + previous.email + "."}</p>
+            {outstanding.length > 0 && <p>Outstanding items · {outstanding.join(", ")}</p>}
+            {["Rejected", "Verified", "Suspended", "More information needed"].includes(
+              previous.stage,
+            ) && (
+              <button
+                className="action"
+                onClick={() => {
+                  update({ agreements: {} });
+                  setResume(true);
+                }}
+              >
+                {previous.stage === "Verified"
+                  ? "Update details or renew"
+                  : previous.stage === "Rejected"
+                    ? "Reapply"
+                    : "Correct application"}
+              </button>
+            )}
+            {labId && (
+              <Link className="block" to="/dashboard">
+                Open dashboard
+              </Link>
+            )}
+            <button className="block" onClick={() => location.reload()}>
+              Check progress
+            </button>
+          </article>
+        ) : receipt ? (
           <article className="text-center">
             <CheckCircle2 className="mx-auto text-emerald-700" size={48} />
             <h2>{receipt.existing ? "Application already pending" : "Application submitted"}</h2>
@@ -214,7 +316,18 @@ function Wizard({ id, email }: { id: string; email: string }) {
           </article>
         ) : (
           <form onSubmit={advance}>
-            <small>Step {step + 1} of 4</small>
+            <div className="flex flex-wrap items-center justify-between">
+              <small>Step {step + 1} of 4</small>
+              <button disabled={busy} type="button" onClick={() => void save(step)}>
+                Save draft
+              </button>
+            </div>
+            {saved && (
+              <p role="status">
+                Draft saved. Return to <Link to="/register">your application</Link> at any time.
+              </p>
+            )}
+            {previous?.reason && <p>Reviewer feedback · {previous.reason}</p>}
             <progress className="w-full accent-emerald-700" value={step + 1} max={4} />
             <h1 className="text-3xl">{steps[step]}</h1>
             <div key={step} className="space-y-5">
@@ -258,7 +371,7 @@ function Wizard({ id, email }: { id: string; email: string }) {
                 <>
                   {form.branches.map((b, i) => (
                     <article key={i}>
-                      {i > 0 && (
+                      {i > 0 && (!labId || i >= (previous?.branches.length ?? 0)) && (
                         <button
                           type="button"
                           className="float-right"
@@ -450,6 +563,49 @@ function Wizard({ id, email }: { id: string; email: string }) {
               {step === 3 && (
                 <fieldset disabled={busy} className="space-y-4 min-w-0">
                   <article>
+                    <h3>Verification checklist</h3>
+                    <p>
+                      {config.checklist.length - outstanding.length} of {config.checklist.length}{" "}
+                      documents attached. Choose a private PDF, JPEG or PNG up to 10 MB.
+                    </p>
+                    <div className="fields my-4">
+                      {config.checklist.map((label) => (
+                        <label key={label}>
+                          {label}
+                          {form.evidence?.[label] ? " · Attached" : ""}
+                          <input
+                            disabled={busy}
+                            type="file"
+                            accept={
+                              label === "Laboratory photo"
+                                ? "image/jpeg,image/png"
+                                : "image/jpeg,image/png,application/pdf"
+                            }
+                            onChange={(e) => void upload(label, e.target.files?.[0])}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {Object.entries(config.agreements).map(([key, version]) => (
+                      <label key={key} className="block py-2">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={form.agreements?.[key] === version}
+                          onChange={(e) =>
+                            update({
+                              agreements: {
+                                ...form.agreements,
+                                [key]: e.target.checked ? version : "",
+                              },
+                            })
+                          }
+                        />{" "}
+                        I agree to the {key.toLowerCase()} (version {version})
+                      </label>
+                    ))}
+                  </article>
+                  <article>
                     {edit(0)}
                     <h3>Laboratory details</h3>
                     <p>
@@ -522,7 +678,7 @@ function Wizard({ id, email }: { id: string; email: string }) {
               )}
               <button className="action" disabled={busy} type="submit">
                 {busy
-                  ? "Submitting…"
+                  ? "Saving…"
                   : step === 3
                     ? error
                       ? "Retry submission"

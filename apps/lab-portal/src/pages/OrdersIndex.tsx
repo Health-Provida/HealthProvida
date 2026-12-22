@@ -1,4 +1,6 @@
-import { Link } from "react-router-dom";
+import { Requests } from "@/components/Collection";
+import { localDay } from "@/lib/lab-workflow";
+import { Link, useSearchParams } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -12,9 +14,9 @@ import { useLab } from "@/lib/lab-store";
 const filters: Array<{ key: OrderStatus | "all"; label: string }> = [
   { key: "all", label: "All" },
   { key: "new", label: "New" },
-  { key: "awaiting_sample", label: "Awaiting Sample" },
+  { key: "awaiting_sample", label: "Awaiting sample" },
   { key: "processing", label: "Processing" },
-  { key: "results_ready", label: "Results Ready" },
+  { key: "results_ready", label: "Results ready" },
   { key: "completed", label: "Completed" },
   { key: "cancelled", label: "Cancelled" },
 ];
@@ -22,7 +24,10 @@ const filters: Array<{ key: OrderStatus | "all"; label: string }> = [
 export default function OrdersIndex() {
   const { orders } = useLab();
   const [status, setStatus] = useState<OrderStatus | "all">("all");
-  const [query, setQuery] = useState("");
+  const [params] = useSearchParams();
+  const [query, setQuery] = useState(params.get("q") ?? "");
+  const [period, setPeriod] = useState("All dates");
+  const today = localDay();
 
   const rows = orders.filter((o) => {
     const matchStatus = status === "all" || o.status === status;
@@ -32,7 +37,13 @@ export default function OrdersIndex() {
       o.patientName.toLowerCase().includes(q) ||
       o.reference.toLowerCase().includes(q) ||
       o.tests.some((t) => t.name.toLowerCase().includes(q));
-    return matchStatus && matchQuery;
+    const date =
+      period === "All dates" ||
+      (period === "Pending" && o.status === "new") ||
+      (period === "Today" && o.collectionDate === today) ||
+      (period === "Upcoming" && o.collectionDate > today) ||
+      (period === "Past" && o.collectionDate < today);
+    return date && matchStatus && matchQuery;
   });
 
   return (
@@ -42,6 +53,20 @@ export default function OrdersIndex() {
         subtitle="All diagnostic requests routed to your laboratory"
       />
 
+      <Requests />
+      <div className="lab-form mb-4 print:hidden">
+        <label>
+          Reception list
+          <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+            {["All dates", "Pending", "Today", "Upcoming", "Past"].map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <Button variant="outline" onClick={() => window.print()}>
+          Print list
+        </Button>
+      </div>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">
           {filters.map((f) => (
@@ -79,6 +104,7 @@ export default function OrdersIndex() {
                 onClick={() => {
                   setStatus("all");
                   setQuery("");
+                  setPeriod("All dates");
                 }}
               >
                 Clear filters
@@ -113,6 +139,7 @@ export default function OrdersIndex() {
                       {o.tests.map((t) => t.name).join(", ")}
                     </td>
                     <td className="px-5 py-3.5 text-muted-foreground">
+                      {o.visit?.path ?? "Legacy"} · {o.branch} ·{" "}
                       {o.collection === "home" ? "Home collection" : "Walk-in"}
                       <span className="block text-[12px]">
                         {o.collectionDate} · {o.collectionTime}
@@ -126,10 +153,7 @@ export default function OrdersIndex() {
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <Button variant="ghost" size="sm" asChild>
-                        <Link
-                          to={`/orders/${o.id}`}
-                          className="text-brand-blue"
-                        >
+                        <Link to={`/orders/${o.id}`} className="text-brand-blue">
                           View
                         </Link>
                       </Button>

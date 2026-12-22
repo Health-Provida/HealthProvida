@@ -22,7 +22,7 @@ const requirements = [
   [
     Microscope,
     "Tests and departments",
-    "The services your laboratory offers to requesting clinics.",
+    "Your test list and rates, regulator licence, registration certificate, owner ID and laboratory photo.",
   ],
 ] as const;
 
@@ -40,7 +40,7 @@ const workflow = [
   [
     "12:35",
     "Result ready",
-    "Your scientist verifies the report and shares it directly with the requesting clinic.",
+    "Your scientist releases the report. The patient can share it with a booked provider.",
   ],
 ];
 
@@ -89,8 +89,7 @@ export default function Landing() {
               Join the HealthProvida <span className="text-[#006d3c]">Diagnostic Network</span>
             </h1>
             <p className="text-lg">
-              Manage test orders, track samples, and share results with the providers who request
-              them.
+              Manage test orders, track samples and release private reports to patients.
             </p>
             <div className="my-7 flex flex-wrap items-center gap-5">
               <RegisterLink />

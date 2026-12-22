@@ -13,7 +13,7 @@ export default function ResultsIndex() {
     <AppShell>
       <PageHeader
         title="Results management"
-        subtitle="Enter values, review and publish results to Health Provida"
+        subtitle="Upload a PDF or prepare a report. All tests in the order are released together."
       />
 
       <Surface>
@@ -39,14 +39,18 @@ export default function ResultsIndex() {
                   <td className="px-5 py-3.5 text-muted-foreground">{r.sampleId}</td>
                   <td className="px-5 py-3.5 text-muted-foreground">{r.date}</td>
                   <td className="px-5 py-3.5">
-                    <StatusBadge status={r.status} label={resultStatusLabel[r.status]} />
+                    <StatusBadge
+                      status={r.status}
+                      label={
+                        r.reportPath && r.status !== "published"
+                          ? "PDF received"
+                          : resultStatusLabel[r.status]
+                      }
+                    />
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <Button variant="ghost" size="sm" asChild>
-                      <Link
-                        to={`/results/${r.id}`}
-                        className="text-brand-blue"
-                      >
+                      <Link to={`/results/${r.id}`} className="text-brand-blue">
                         {r.status === "published" ? "View" : "Open"}
                       </Link>
                     </Button>

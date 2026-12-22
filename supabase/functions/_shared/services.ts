@@ -10,13 +10,14 @@ export const db = () =>
   });
 export const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
 };
-export const json = (data: unknown, status = 200) =>
-  Response.json(data, { status, headers: cors });
+export const json = (data: unknown, status = 200) => Response.json(data, { status, headers: cors });
 export class PaymentProviderError extends Error {
-  constructor(readonly status: number, readonly code: string) {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
     super("Payment provider unavailable");
   }
 }
@@ -42,9 +43,11 @@ export async function settle(
 ) {
   const { data, error } = await db()
     .rpc(
-      reference.startsWith("IMG-")
-        ? "settle_imaging_checkout"
-        : "settle_booking_checkout",
+      reference.startsWith("LAB-")
+        ? "settle_lab_checkout"
+        : reference.startsWith("IMG-")
+          ? "settle_imaging_checkout"
+          : "settle_booking_checkout",
       {
         ref: reference,
         paid_amount: amount,

@@ -64,7 +64,7 @@ export function payForImaging(
   );
 }
 
-async function checkout(request: Record<string, unknown>, onHold?: (until: string) => void) {
+export async function checkout(request: Record<string, unknown>, onHold?: (until: string) => void) {
   const { default: Paystack } = await import("@paystack/inline-js");
   const { accessCode, reference, expiresAt } = await paymentRequest(request);
   if (expiresAt) onHold?.(expiresAt);
@@ -74,9 +74,11 @@ async function checkout(request: Record<string, unknown>, onHold?: (until: strin
       onCancel: () =>
         reject(
           new Error(
-            request.serviceType === "imaging"
-              ? "Checkout closed. Resume your hold in My scans before it expires."
-              : "Checkout closed. You can resume this slot during its 20-minute hold.",
+            request.serviceType === "lab"
+              ? "Checkout closed. Resume your ten-minute hold in My appointments."
+              : request.serviceType === "imaging"
+                ? "Checkout closed. Resume your hold in My scans before it expires."
+                : "Checkout closed. You can resume this slot during its 20-minute hold.",
           ),
         ),
       onError: () => reject(new Error("Payment could not be completed.")),

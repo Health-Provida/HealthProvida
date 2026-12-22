@@ -1,11 +1,10 @@
-import { supabase } from "./supabase";
+import { rpc } from "./lab-workflow";
 
 export const departments = [
   "Haematology",
   "Chemical Pathology",
   "Microbiology",
   "Histopathology",
-  "Radiology & Imaging",
   "Molecular Diagnostics",
 ];
 export const tests = [
@@ -41,6 +40,8 @@ export function branch(name = "") {
 }
 export function application(email: string) {
   return {
+    evidence: {} as Record<string, string>,
+    agreements: {} as Record<string, string>,
     lab_name: "",
     registration_number: "",
     lab_type: "",
@@ -60,23 +61,16 @@ export function application(email: string) {
 }
 export type Application = ReturnType<typeof application>;
 
-export async function submitApplication(form: Application, userId: string) {
-  if (!supabase) throw new Error("Registration is unavailable.");
-  const registration_number = form.registration_number.trim();
-  // A retry after losing the insert response should recover the existing receipt.
-  const { data, error } = await supabase
-    .from("lab_applications")
-    .select("id,email")
-    .eq("applicant_id", userId)
-    .eq("registration_number", registration_number)
-    .eq("status", "pending")
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  if (data) return { existing: true, email: data.email as string };
-  const { error: insertError } = await supabase
-    .from("lab_applications")
-    .insert({ ...form, registration_number, applicant_id: userId, status: "pending" });
-  if (insertError) throw insertError;
-  return { existing: false, email: form.email };
-}
+export type Registration = {
+  draft?: { form: Partial<Application>; step: number };
+  application?: Application & { stage: string; reason?: string };
+  config: { checklist: string[]; agreements: Record<string, string> };
+};
+export const loadApplication = () => rpc<Registration>("lab_application", { action: "load" });
+export const saveApplication = (form: Application, step: number) =>
+  rpc("lab_application", { action: "save", payload: { form, step } });
+export const submitApplication = (form: Application) =>
+  rpc<{ existing: boolean; email: string }>("lab_application", {
+    action: "submit",
+    payload: { form },
+  });

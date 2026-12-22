@@ -3,8 +3,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response(null, { status: 405 });
   const raw = await req.arrayBuffer(),
     signature = req.headers.get("x-paystack-signature") ?? "";
-  if (!/^[0-9a-f]{128}$/i.test(signature))
-    return new Response(null, { status: 401 });
+  if (!/^[0-9a-f]{128}$/i.test(signature)) return new Response(null, { status: 401 });
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(env("PAYSTACK_SECRET_KEY")),
@@ -24,14 +23,9 @@ Deno.serve(async (req) => {
   const { event, data } = JSON.parse(new TextDecoder().decode(raw));
   if (
     ["charge.success", "charge.failed"].includes(event) &&
-    /^(?:IMG-)?[a-f0-9-]{36}$/i.test(data.reference)
+    /^(?:(?:IMG|LAB)-)?[a-f0-9-]{36}$/i.test(data.reference)
   ) {
-    await settle(
-      data.reference,
-      data.amount,
-      data.currency,
-      event === "charge.success",
-    );
+    await settle(data.reference, data.amount, data.currency, event === "charge.success");
   }
   return new Response("OK");
 });

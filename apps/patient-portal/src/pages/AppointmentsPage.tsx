@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
+import {LabVisits} from "@/components/LabVisits";
 import PatientScans from '@/components/PatientScans';
 import { fetchPatientAppointments, cancelAppointment } from '@/utils/supabaseQueries';
 import { getClinicUrl } from '@/utils/slugUtils';
@@ -376,7 +377,7 @@ export default function AppointmentsPage() {
             </Link>
           </motion.div>
 
-          <PatientScans />
+          <LabVisits/><PatientScans />
 
           {/* ── Stats row ───────────────────────────────────────────────── */}
           {!loading && appointments.length > 0 && (

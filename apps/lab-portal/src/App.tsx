@@ -7,6 +7,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import Login from "@/pages/Login";
 
 // ─── Lazy-loaded dashboard pages ────────────────────────────────
+const Owner = lazy(() => import("@/pages/Owner"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const OrdersIndex = lazy(() => import("@/pages/OrdersIndex"));
 const OrderDetail = lazy(() => import("@/pages/OrderDetail"));
@@ -51,6 +52,9 @@ export default function App() {
             <LabProvider>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
+                  <Route path="/payouts" element={<Owner page="Payouts" />} />
+                  <Route path="/reviews" element={<Owner page="Reviews" />} />
+                  <Route path="/growth" element={<Owner page="Growth" />} />
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/orders" element={<OrdersIndex />} />
                   <Route path="/orders/:orderId" element={<OrderDetail />} />

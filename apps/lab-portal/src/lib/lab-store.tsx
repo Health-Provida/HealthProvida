@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
-import { supabase } from "./supabase";
+import { rpc, message, wat } from "./lab-workflow";
+import { toast } from "sonner";
 import * as svc from "./supabase-services";
 import type { ActivityItem, CatalogTest, OrderStatus, Patient, SampleStatus } from "./lab-data";
 
@@ -9,20 +10,12 @@ function useLabStore(labId: string, userId: string) {
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const query = useQuery({
     queryKey: ["lab-workspace", labId, userId],
+    refetchInterval: 8000,
+    gcTime: 0,
+    refetchOnReconnect: "always",
     queryFn: async () => {
-      const [orders, samples, results, tests, notices] = await Promise.all([
-        svc.getOrders(labId),
-        svc.getSamples(labId),
-        svc.getResults(labId),
-        svc.getTests(labId),
-        supabase!
-          .from("lab_notifications")
-          .select("*")
-          .eq("user_id", userId)
-          .eq("lab_id", labId)
-          .order("created_at", { ascending: false })
-          .throwOnError(),
-      ]);
+      const { orders, samples, results, tests, notices, team, requests } =
+        await svc.workspace(labId);
       const patients = new Map<string, Patient>();
       for (const order of orders) {
         if (!patients.has(order.patientId))
@@ -39,7 +32,7 @@ function useLabStore(labId: string, userId: string) {
             status: "Active",
           });
       }
-      const notifications = notices.data.map((n) => ({
+      const notifications = notices.map((n) => ({
         id: String(n.id),
         title: String(n.title),
         body: String(n.body),
@@ -54,6 +47,8 @@ function useLabStore(labId: string, userId: string) {
         tests,
         patients: Array.from(patients.values()),
         notifications,
+        team,
+        requests,
       };
     },
   });
@@ -61,14 +56,12 @@ function useLabStore(labId: string, userId: string) {
     return (await query.refetch({ throwOnError: true })).data!;
   };
   async function markRead(id?: string) {
-    let update = supabase!
-      .from("lab_notifications")
-      .update({ is_read: true })
-      .eq("user_id", userId)
-      .eq("lab_id", labId);
-    if (id) update = update.eq("id", id);
-    await update.throwOnError();
-    await refresh();
+    try {
+      await svc.workspace(labId, id ?? "all");
+      await refresh();
+    } catch (e) {
+      toast.error(message(e));
+    }
   }
   return {
     orders: query.data?.orders ?? [],
@@ -77,23 +70,32 @@ function useLabStore(labId: string, userId: string) {
     tests: query.data?.tests ?? [],
     patients: query.data?.patients ?? [],
     notifications: query.data?.notifications ?? [],
-    activity,
+    requests: query.data?.requests ?? [],
+    team: query.data?.team ?? [],
+    activity: activity.length
+      ? activity
+      : (query.data?.notifications ?? [])
+          .slice(0, 6)
+          .map((n) => ({ id: n.id, title: n.title, meta: wat(n.time), type: n.type })),
     refresh,
     loading: query.isLoading,
     error: query.error,
     pushActivity: (item: Omit<ActivityItem, "id">) =>
       setActivity((prev) => [{ ...item, id: crypto.randomUUID() }, ...prev].slice(0, 8)),
-    setOrderStatus: async (id: string, status: OrderStatus) => {
-      await svc.updateOrderStatus(id, status);
-      await refresh();
-    },
-    setSampleStatus: async (id: string, status: SampleStatus) => {
-      await svc.updateSampleStatus(id, status);
-      await refresh();
-    },
-    upsertTest: async (test: CatalogTest) => {
-      await svc.upsertTest(labId, test);
-      await refresh();
+    transition: async (
+      order: import("./lab-data").Order,
+      action: string,
+      details: Record<string, unknown> = {},
+    ) => {
+      try {
+        await rpc("lab_transition", { oid: order.id, expected: order.status, action, details });
+        await refresh();
+        toast.success("Order updated");
+        return true;
+      } catch (e) {
+        toast.error(message(e));
+        return false;
+      }
     },
     markRead,
     markAllRead: () => markRead(),

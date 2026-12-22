@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { rpc, type Team, type Visit } from "./lab-workflow";
 import type {
   Order,
   Sample,
@@ -11,12 +11,6 @@ import type {
   CollectionType,
 } from "./lab-data";
 
-// ─── Helpers ──────────────────────────────────────────────────
-
-function assert(client: typeof supabase): asserts client is NonNullable<typeof supabase> {
-  if (!client) throw new Error("Supabase client is not initialised");
-}
-
 // ─── Mapper functions (snake_case DB → camelCase TS) ─────────
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -28,6 +22,10 @@ function mapTestItem(row: any): { name: string; price: number } {
 function mapOrder(row: any): Order {
   return {
     reference: row.order_number,
+    visit: row.visit,
+    acceptedAt: row.accepted_at,
+    referral: row.referral,
+    cancelReason: row.cancel_reason,
     id: String(row.id),
     patientId: row.patient_id,
     patientName: row.patient?.full_name || row.patient_id,
@@ -53,6 +51,8 @@ function mapOrder(row: any): Order {
 function mapSample(row: any): Sample {
   return {
     reference: row.sample_number,
+    specimen: row.specimen,
+    collectedAt: row.collected_at,
     id: String(row.id),
     orderId: String(row.order_id),
     patientName: row.patient?.full_name || row.patient_id,
@@ -98,200 +98,39 @@ function mapTest(row: any): CatalogTest {
     name: row.name,
     category: row.category,
     labPrice: row.lab_price,
+    masterId: row.master_id,
     hpPrice: row.hp_price,
     homeCollection: row.home_collection,
     active: row.is_active,
   };
 }
 
+export async function workspace(labId: string, mark?: string) {
+  const data = await rpc<{
+    orders: any[];
+    samples: any[];
+    results: any[];
+    tests: any[];
+    notices: any[];
+    requests: Visit[];
+    team: Team[];
+  }>("lab_workspace", { org_id: labId, mark: mark ?? null });
+  return {
+    orders: (data.orders ?? []).map(mapOrder),
+    samples: (data.samples ?? []).map(mapSample),
+    results: (data.results ?? []).map(mapResult),
+    tests: (data.tests ?? []).map(mapTest),
+    notices: data.notices ?? [],
+    requests: data.requests ?? [],
+    team: data.team ?? [],
+  };
+}
 /* eslint-enable @typescript-eslint/no-explicit-any */
-
-// ─── Orders ───────────────────────────────────────────────────
-
-export async function getOrders(labId: string): Promise<Order[]> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_orders")
-    .select(
-      "*, patient:profiles!patient_id(full_name,phone,date_of_birth), lab_branches(name), lab_order_tests(test_name, price)",
-    )
-    .eq("lab_id", labId)
-    .order("created_at", { ascending: false });
-  if (error) {
-    throw new Error(error.message);
-  }
-  return (data ?? []).map(mapOrder);
-}
-
-export async function getOrderById(orderId: string): Promise<Order | null> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_orders")
-    .select(
-      "*, patient:profiles!patient_id(full_name,phone,date_of_birth), lab_branches(name), lab_order_tests(test_name, price)",
-    )
-    .eq("id", orderId)
-    .single();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ? mapOrder(data) : null;
-}
-
-export async function updateOrderStatus(
-  orderId: string,
-  status: OrderStatus,
-): Promise<Order | null> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_orders")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", orderId)
-    .select(
-      "*, patient:profiles!patient_id(full_name,phone,date_of_birth), lab_branches(name), lab_order_tests(test_name, price)",
-    )
-    .single();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ? mapOrder(data) : null;
-}
-
-// ─── Samples ──────────────────────────────────────────────────
-
-export async function getSamples(labId: string): Promise<Sample[]> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_samples")
-    .select("*, patient:profiles!patient_id(full_name),lab_orders(collection_time)")
-    .eq("lab_id", labId)
-    .order("created_at", { ascending: false });
-  if (error) {
-    throw new Error(error.message);
-  }
-  return (data ?? []).map(mapSample);
-}
-
-export async function updateSampleStatus(
-  sampleId: string,
-  status: SampleStatus,
-): Promise<Sample | null> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_samples")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", sampleId)
-    .select()
-    .single();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ? mapSample(data) : null;
-}
-
-// ─── Results ──────────────────────────────────────────────────
-
-export async function getResults(labId: string): Promise<LabResult[]> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_results")
-    .select(
-      "*, patient:profiles!patient_id(full_name), lab_samples(sample_number), lab_result_rows(*)",
-    )
-    .eq("lab_id", labId)
-    .order("created_at", { ascending: false });
-  if (error) {
-    throw new Error(error.message);
-  }
-  return (data ?? []).map(mapResult);
-}
-
-export async function getResultById(resultId: string): Promise<LabResult | null> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_results")
-    .select(
-      "*, patient:profiles!patient_id(full_name), lab_samples(sample_number), lab_result_rows(*)",
-    )
-    .eq("id", resultId)
-    .single();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ? mapResult(data) : null;
-}
-
-export async function saveResult(result: LabResult, reportPath: string | null = null) {
-  assert(supabase);
-  const { error } = await supabase.rpc("save_lab_report", {
+export const saveResult = (result: LabResult) =>
+  rpc("lab_draft", {
     result_key: result.id,
     report_summary: result.summary,
     interpretation: result.comment,
     analytes: result.rows,
-    report_path: reportPath,
     expected_version: result.updatedAt,
   });
-  if (error) throw new Error(error.message);
-}
-
-// ─── Test Catalog ─────────────────────────────────────────────
-
-export async function getTests(labId: string): Promise<CatalogTest[]> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_test_catalog")
-    .select("*")
-    .eq("lab_id", labId)
-    .order("name", { ascending: true });
-  if (error) {
-    throw new Error(error.message);
-  }
-  return (data ?? []).map(mapTest);
-}
-
-export async function upsertTest(
-  labId: string,
-  test: Partial<CatalogTest>,
-): Promise<CatalogTest | null> {
-  assert(supabase);
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const row: Record<string, any> = { lab_id: labId };
-
-  if (test.name !== undefined) row.name = test.name;
-  if (test.category !== undefined) row.category = test.category;
-  if (test.labPrice !== undefined) row.lab_price = test.labPrice;
-  if (test.hpPrice !== undefined) row.hp_price = test.hpPrice;
-  if (test.homeCollection !== undefined) row.home_collection = test.homeCollection;
-  if (test.active !== undefined) row.is_active = test.active;
-
-  const catalog = supabase.from("lab_test_catalog");
-  const { data, error } = await (
-    test.id ? catalog.update(row).eq("id", test.id) : catalog.insert(row)
-  )
-    .select()
-    .single();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ? mapTest(data) : null;
-}
-
-export async function toggleTestActive(
-  testId: string,
-  active: boolean,
-): Promise<CatalogTest | null> {
-  assert(supabase);
-  const { data, error } = await supabase
-    .from("lab_test_catalog")
-    .update({ is_active: active, updated_at: new Date().toISOString() })
-    .eq("id", testId)
-    .select()
-    .single();
-  if (error) {
-    throw new Error(error.message);
-  }
-  return data ? mapTest(data) : null;
-}
-
-// ─── Patients (derived from orders) ──────────────────────────

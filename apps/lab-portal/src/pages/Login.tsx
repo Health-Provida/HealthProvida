@@ -1,166 +1,209 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { Microscope, ArrowLeft, Mail } from "lucide-react";
-import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
+import { edge, message } from "@/lib/lab-workflow";
+import { Microscope } from "lucide-react";
+import "./onboarding.css";
 
 export default function Login() {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
-  const applying = params.get("next") === "register";
+  const next = params.get("next") || "/dashboard";
+  const applying = next === "register";
+  const { verified, refreshAccess } = useAuth();
   const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"email" | "otp">("email");
-  const [loading, setLoading] = useState(false);
-
-  async function handleSendOtp(e: React.FormEvent) {
-    e.preventDefault();
-    if (!supabase) {
-      toast.error("Supabase is not configured. Check your environment variables.");
-      return;
-    }
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: {
-        shouldCreateUser: applying,
-        emailRedirectTo: new URL(
-          import.meta.env.BASE_URL + (applying ? "register" : "dashboard"),
-          location.origin,
-        ).href,
-      },
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
-      toast.success("Verification code sent to your email.");
-      setStep("otp");
+  const [password, setPassword] = useState("");
+  const [enrol, setEnrol] = useState(false);
+  const [step, setStep] = useState<"credentials" | "email" | "verify">("credentials");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (verified)
+    return (
+      <Navigate
+        replace
+        to={
+          applying
+            ? "/register"
+            : /^\/[a-z0-9/-]+(?:\?confirm=1)?$/i.test(next) && !next.startsWith("//")
+              ? next
+              : "/dashboard"
+        }
+      />
+    );
+  async function submit(resend = false) {
+    if (busy || !supabase) return;
+    setError("");
+    setBusy(true);
+    try {
+      const auth = supabase.auth;
+      if (enrol && (step === "credentials" || (resend && step === "email"))) {
+        const { error } = await auth.signInWithOtp({
+          email: email.trim(),
+          options: { shouldCreateUser: applying },
+        });
+        if (error) throw error;
+        setStep("email");
+      } else if (step === "verify") {
+        await edge(
+          "lab-access",
+          resend ? { action: "send", resend: true } : { action: "verify", code },
+        );
+        if (!resend) await refreshAccess();
+      } else {
+        if (step === "email") {
+          const { error } = await auth.verifyOtp({
+            email: email.trim(),
+            token: code,
+            type: "email",
+          });
+          if (error) throw error;
+          const changed = await auth.updateUser({ password });
+          if (changed.error) throw changed.error;
+        }
+        const { error } = await auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+        setStep("verify");
+        setPassword("");
+        await edge("lab-access", { action: "send" });
+      }
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+      setCode("");
     }
   }
-
-  async function handleVerifyOtp(token: string) {
-    if (!supabase || loading) return;
-    setLoading(true);
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token,
-      type: "email",
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-      setOtp("");
-    } else {
-      toast.success("Signed in successfully.");
-      navigate(applying ? "/register" : "/dashboard", { replace: true });
-    }
-  }
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Microscope className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">
-            {applying ? "Sign in to register your laboratory" : "Laboratory sign in"}
-          </CardTitle>
-          <CardDescription>
+    <div className="onboard grid place-items-center px-5 py-10">
+      <main className="w-full max-w-md">
+        <Link to="/">
+          <img
+            className="mx-auto mb-8 w-48"
+            src={import.meta.env.BASE_URL + "health-provida-logo.png"}
+            alt="HealthProvida"
+          />
+        </Link>
+        <article className="shadow-sm">
+          <Microscope className="text-primary" size={32} />
+          <h1 className="text-2xl">
             {step === "email"
-              ? applying
-                ? "Use your work email to sign in or create an account."
-                : "Sign in with your staff email to continue"
-              : `Enter the 6-digit code sent to ${email}`}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          {step === "email" ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email address</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoFocus
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? (
-                  "Sending…"
-                ) : (
-                  <>
-                    <Mail className="mr-2 h-4 w-4" />
-                    Send verification code
-                  </>
+              ? "Verify your email"
+              : step === "verify"
+                ? "Check your inbox"
+                : enrol
+                  ? "Set a password"
+                  : applying
+                    ? "Sign in to register your laboratory"
+                    : "Laboratory sign in"}
+          </h1>
+          <form
+            className="grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+          >
+            {step === "credentials" ? (
+              <>
+                <label>
+                  Email address
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
+                <label>
+                  {enrol ? "New password" : "Password"}
+                  <input
+                    type="password"
+                    required
+                    minLength={enrol ? 10 : 1}
+                    autoComplete={enrol ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </label>
+                {enrol && (
+                  <p>
+                    Use at least 10 characters. Verify your email first, then enter a fresh code for
+                    laboratory access.
+                  </p>
                 )}
-              </Button>
-            </form>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex justify-center">
-                <InputOTP
-                  maxLength={6}
-                  value={otp}
-                  onChange={(value) => {
-                    setOtp(value);
-                    if (value.length === 6) {
-                      void handleVerifyOtp(value);
-                    }
-                  }}
-                  autoFocus
-                >
-                  <InputOTPGroup>
-                    <InputOTPSlot index={0} />
-                    <InputOTPSlot index={1} />
-                    <InputOTPSlot index={2} />
-                    <InputOTPSlot index={3} />
-                    <InputOTPSlot index={4} />
-                    <InputOTPSlot index={5} />
-                  </InputOTPGroup>
-                </InputOTP>
-              </div>
-
-              <Button
-                className="w-full"
-                onClick={() => handleVerifyOtp(otp)}
-                disabled={loading || otp.length < 6}
-              >
-                {loading ? "Verifying…" : "Verify & sign in"}
-              </Button>
-
-              <Button
-                variant="ghost"
-                className="w-full"
+              </>
+            ) : (
+              <>
+                <p>Enter the six-digit code sent to {email}. It expires in 10 minutes.</p>
+                <label>
+                  Verification code
+                  <input
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    required
+                    maxLength={6}
+                    pattern="[0-9]{6}"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            {error && (
+              <span role="alert" className="text-destructive">
+                {error}
+              </span>
+            )}
+            {!supabase && <p role="alert">Sign-in is unavailable. Try again later.</p>}
+            <button className="action" disabled={!supabase || busy}>
+              {busy
+                ? "Please wait…"
+                : step === "credentials"
+                  ? "Send verification code"
+                  : step === "email"
+                    ? "Verify and set password"
+                    : "Verify and sign in"}
+            </button>
+            {step === "credentials" ? (
+              <button
+                type="button"
                 onClick={() => {
-                  setStep("email");
-                  setOtp("");
+                  setEnrol(!enrol);
+                  setError("");
+                  setPassword("");
                 }}
               >
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Use a different email
-              </Button>
-            </div>
-          )}
-          <Link
-            className="block mt-5 text-center text-sm underline"
-            to={applying ? "/" : "/register"}
-          >
-            {applying ? "Back to overview" : "Register your laboratory"}
-          </Link>
-        </CardContent>
-      </Card>
+                {enrol
+                  ? "Use your password"
+                  : applying
+                    ? "Create an account or set a password"
+                    : "Set or reset your password"}
+              </button>
+            ) : (
+              <>
+                <button type="button" disabled={busy} onClick={() => void submit(true)}>
+                  Resend code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep("credentials");
+                    setPassword("");
+                    setError("");
+                  }}
+                >
+                  Use a different email
+                </button>
+              </>
+            )}
+            <Link className="text-center" to={applying ? "/" : "/register"}>
+              {applying ? "Back to overview" : "Register your laboratory"}
+            </Link>
+          </form>
+        </article>
+      </main>
     </div>
   );
 }

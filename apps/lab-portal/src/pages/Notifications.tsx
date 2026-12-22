@@ -1,6 +1,8 @@
 import { Bell, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState, PageHeader, Surface } from "@/components/ui-kit";
+import { wat } from "@/lib/lab-workflow";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useLab } from "@/lib/lab-store";
 import { cn } from "@/lib/utils";
@@ -54,8 +56,13 @@ export default function Notifications() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-medium text-foreground">{n.title}</p>
-                  <p className="text-[13px] text-muted-foreground">{n.body}</p>
-                  <p className="mt-1 text-[12px] text-muted-foreground">{n.time}</p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {n.body}{" "}
+                    <Link to="/orders" className="underline text-primary">
+                      Open worklist
+                    </Link>
+                  </p>
+                  <p className="mt-1 text-[12px] text-muted-foreground">{wat(n.time)}</p>
                 </div>
                 {!n.read && (
                   <Button variant="ghost" size="sm" onClick={() => markRead(n.id)}>

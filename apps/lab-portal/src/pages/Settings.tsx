@@ -1,4 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { Schedule } from "@/components/Schedule";
+import { useLab } from "@/lib/lab-store";
+import { fields, useManagement } from "@/lib/management";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
@@ -17,23 +19,17 @@ const prefs = [
 ];
 
 export default function Settings() {
-  const { user, staffRole, labId } = useAuth();
-  const team = useQuery({
-    queryKey: ["lab-team", labId],
-    queryFn: async () => {
-      const { data, error } = await supabase!
-        .from("lab_staff")
-        .select("user_id,role")
-        .eq("lab_id", labId)
-        .eq("is_active", true);
-      if (error) throw error;
-      return data;
-    },
-  });
+  const { user, staffRole, owner, branches } = useAuth();
+  const { team } = useLab();
+  const { data, save } = useManagement();
   return (
     <AppShell>
       <PageHeader title="Settings" subtitle="Account, notifications and team access" />
 
+      {owner && <Schedule />}
+      <a className="text-primary underline block mb-4" href="mailto:laboratories@healthprovida.ng">
+        Contact support
+      </a>
       <div className="grid gap-6 lg:grid-cols-2">
         <Surface title="Account">
           <form
@@ -95,17 +91,77 @@ export default function Settings() {
           </ul>
         </Surface>
 
-        <Surface title="Team access" className="lg:col-span-2">
-          <ul className="divide-y divide-border">
-            {team.isError && <li>Unable to load team members.</li>}
-            {team.data?.map((member) => (
-              <li key={member.user_id} className="px-5 py-3">
-                {user && member.user_id === user.id ? user.email : member.user_id} ·{" "}
-                {member.role.replaceAll("_", " ")}
-              </li>
-            ))}{" "}
-          </ul>
-        </Surface>
+        {owner && (
+          <Surface title="Team access" className="lg:col-span-2">
+            <div className="space-y-4 p-5">
+              <form
+                className="lab-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void save("staff", fields(e.currentTarget));
+                }}
+              >
+                <label>
+                  Verified staff email
+                  <input required type="email" name="email" />
+                </label>
+                <label>
+                  Branch
+                  <select name="branch" required>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Role
+                  <select name="role">
+                    <option value="lab_technician">Technician</option>
+                    <option value="lab_scientist">Scientist</option>
+                    <option value="lab_phlebotomist">Phlebotomist</option>
+                  </select>
+                </label>
+                <Button>Assign staff</Button>
+              </form>
+              {team.map((t) => (
+                <p key={t.id}>
+                  {t.email} · {t.role.replaceAll("_", " ")} ·{" "}
+                  {branches.find((b) => b.id === t.branch)?.name ?? "All branches"}{" "}
+                  {t.id !== user?.id && (
+                    <Button
+                      variant="outline"
+                      onClick={() => void save("remove", { email: t.email })}
+                    >
+                      Remove access
+                    </Button>
+                  )}
+                </p>
+              ))}
+              {data && (
+                <form
+                  className="lab-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void save("digest", fields(e.currentTarget));
+                  }}
+                >
+                  <label>
+                    Daily summary in WAT
+                    <input
+                      type="time"
+                      required
+                      name="time"
+                      defaultValue={data.profile.digest_time?.slice(0, 5)}
+                    />
+                  </label>
+                  <Button>Save summary time</Button>
+                </form>
+              )}
+            </div>
+          </Surface>
+        )}
       </div>
     </AppShell>
   );

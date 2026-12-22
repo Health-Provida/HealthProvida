@@ -114,13 +114,7 @@ export function KpiCard({
   );
 }
 
-export function Timeline({
-  steps,
-  currentIndex,
-}: {
-  steps: string[];
-  currentIndex: number;
-}) {
+export function Timeline({ steps, currentIndex }: { steps: string[]; currentIndex: number }) {
   return (
     <ol className="space-y-0">
       {steps.map((step, i) => {

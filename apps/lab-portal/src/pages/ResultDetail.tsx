@@ -14,7 +14,7 @@ import { downloadLabResultPdf, generateLabResultPdf } from "@/lib/pdf-generator"
 import { useAuth } from "@/context/AuthContext";
 import type { LabResult } from "@/lib/lab-data";
 import { saveResult } from "@/lib/supabase-services";
-import { supabase } from "@/lib/supabase";
+import { edge, download, wat } from "@/lib/lab-workflow";
 
 export default function ResultDetail() {
   const { resultId } = useParams<{ resultId: string }>();
@@ -40,7 +40,9 @@ function ReportEditor({ saved }: { saved: LabResult }) {
   const { user, currentLab, labId, staffRole } = useAuth();
   const [draft, setDraft] = useState(saved);
   const [publishing, setPublishing] = useState(false);
-  const result = saved.status === "published" ? saved : draft;
+  const [uploadError, setUploadError] = useState("");
+  const [file, setFile] = useState<File>();
+  const result = saved.reportPath || saved.status === "published" ? saved : draft;
   const updateResult = (patch: Partial<LabResult>) =>
     setDraft((previous) => ({ ...previous, ...patch }));
   const options = {
@@ -56,38 +58,45 @@ function ReportEditor({ saved }: { saved: LabResult }) {
   }
   async function save(publish: boolean) {
     setPublishing(true);
-    let path: string | null = null;
+    setUploadError("");
     try {
       if (publish) {
         if (
-          !result.rows.length ||
-          result.rows.some((row) => !row.value.trim() || !row.analyte.trim())
+          !file &&
+          (!result.rows.length || result.rows.some((r) => !r.value.trim() || !r.analyte.trim()))
         )
-          throw new Error("Enter an analyte and value for each result row.");
-        path = [labId, result.id, crypto.randomUUID() + ".pdf"].join("/");
-        const report = generateLabResultPdf(result, {
-          ...options,
-          logo: await getLogo(),
-          verifiedAt: new Date().toISOString(),
-        });
-        const { error } = await supabase!.storage
-          .from("lab-results")
-          .upload(path, report, { contentType: "application/pdf" });
-        if (error) throw error;
-      }
-      await saveResult(result, path);
+          throw Error("Enter each analyte and value or choose a PDF.");
+        const report =
+          file ??
+          generateLabResultPdf(result, {
+            ...options,
+            logo: await getLogo(),
+            verifiedAt: new Date().toISOString(),
+          });
+        const body = new FormData();
+        body.set("action", "report");
+        body.set("id", result.id);
+        body.set("file", report, file?.name ?? "report.pdf");
+        body.set("draft", JSON.stringify(result));
+        await edge("lab-report", body);
+      } else await saveResult(result);
       const records = await refresh();
       const stored = records.results.find((r) => r.id === result.id);
       if (stored) setDraft(stored);
-      toast.success(publish ? "Report published" : "Draft saved");
+      toast.success(
+        publish
+          ? stored?.status === "published"
+            ? "Results published"
+            : "PDF received. Remaining reports are still private."
+          : "Draft saved",
+      );
     } catch (error) {
-      if (path) await supabase!.storage.from("lab-results").remove([path]);
-      toast.error(error instanceof Error ? error.message : "Unable to save report");
+      setUploadError(error instanceof Error ? error.message : "Unable to save report");
     } finally {
       setPublishing(false);
     }
   }
-  const readOnly = result.status === "published";
+  const readOnly = !!result.reportPath || result.status === "published";
 
   return (
     <AppShell>
@@ -98,9 +107,34 @@ function ReportEditor({ saved }: { saved: LabResult }) {
         <ArrowLeft className="h-4 w-4" /> Back to results
       </Link>
 
+      {uploadError && (
+        <p className="mb-4 text-destructive" role="alert">
+          {uploadError}
+        </p>
+      )}
+      {readOnly && result.status !== "published" && (
+        <p role="status">PDF received. Waiting for the remaining tests before release.</p>
+      )}
+      {!readOnly && (
+        <div className="lab-box mb-6">
+          <label className="grid gap-2">
+            Upload a finished report (PDF, up to 10 MB)
+            <input
+              type="file"
+              accept="application/pdf"
+              disabled={publishing}
+              onChange={(e) => setFile(e.target.files?.[0])}
+            />
+          </label>
+          <p>
+            Or enter values below to generate a PDF. Submitting the final test releases all results
+            to the patient.
+          </p>
+        </div>
+      )}
       <PageHeader
         title={`${result.test} — ${result.patientName}`}
-        subtitle={`${result.orderId} · Sample ${result.sampleId} · ${result.date}`}
+        subtitle={`${result.orderId} · Sample ${result.sampleId} · ${wat(result.date)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={result.status} label={resultStatusLabel[result.status]} />
@@ -109,13 +143,10 @@ function ReportEditor({ saved }: { saved: LabResult }) {
               onClick={async () => {
                 try {
                   if (readOnly) {
-                    if (!saved.reportPath) throw new Error("No PDF is attached to this report");
-                    const path = saved.reportPath.split("/object/public/lab-results/").pop()!;
-                    const { data, error } = await supabase!.storage
-                      .from("lab-results")
-                      .createSignedUrl(path, 60, { download: true });
-                    if (error) throw error;
-                    window.location.assign(data.signedUrl);
+                    download(
+                      await edge<Blob>("lab-report", { action: "download", id: saved.id }),
+                      "report.pdf",
+                    );
                   } else
                     downloadLabResultPdf(result, {
                       ...options,
@@ -140,7 +171,7 @@ function ReportEditor({ saved }: { saved: LabResult }) {
                   onClick={() => save(true)}
                 >
                   {publishing && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                  Publish &amp; generate PDF
+                  {file ? "Submit PDF" : "Generate and submit PDF"}
                 </Button>
               </>
             )}
@@ -182,6 +213,7 @@ function ReportEditor({ saved }: { saved: LabResult }) {
                     </td>
                     <td className="px-5 py-3">
                       <Input
+                        aria-label="Analyte value"
                         value={row.value}
                         readOnly={readOnly}
                         onChange={(e) =>
@@ -229,6 +261,19 @@ function ReportEditor({ saved }: { saved: LabResult }) {
                         ))}
                       </select>
                     </td>
+                    {!readOnly && (
+                      <td>
+                        <Button
+                          variant="ghost"
+                          aria-label={"Remove analyte " + (i + 1)}
+                          onClick={() =>
+                            updateResult({ rows: result.rows.filter((_, n) => n !== i) })
+                          }
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

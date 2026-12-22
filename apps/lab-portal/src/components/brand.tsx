@@ -33,6 +33,11 @@ export function HealthProvidaLogo({
 
 export function HealthProvidaIcon({ className }: { className?: string }) {
   return (
-    <img src={import.meta.env.BASE_URL + "health-provida-icon.png"} alt="" aria-hidden="true" className={cn("h-8 w-8", className)} />
+    <img
+      src={import.meta.env.BASE_URL + "health-provida-icon.png"}
+      alt=""
+      aria-hidden="true"
+      className={cn("h-8 w-8", className)}
+    />
   );
 }

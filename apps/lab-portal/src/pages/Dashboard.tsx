@@ -1,3 +1,4 @@
+import { Requests } from "@/components/Collection";
 import { useAuth } from "@/context/AuthContext";
 import { Link } from "react-router-dom";
 import { ClipboardList, FlaskConical, TestTubes, Wallet, ArrowRight } from "lucide-react";
@@ -9,7 +10,7 @@ import { formatNaira, orderStatusLabel, orderTotal } from "@/lib/lab-data";
 import { useLab } from "@/lib/lab-store";
 
 export default function Dashboard() {
-  const { currentLab } = useAuth();
+  const { currentLab, owner } = useAuth();
   const { orders, samples, results, activity } = useLab();
 
   const newOrders = orders.filter((o) => o.status === "new").length;
@@ -25,7 +26,7 @@ export default function Dashboard() {
     <AppShell>
       <PageHeader
         title="Today's laboratory activity"
-        subtitle={`${currentLab?.name} · ${new Date().toLocaleDateString("en-NG")}`}
+        subtitle={`${currentLab?.name} · ${new Date().toLocaleDateString("en-NG", { timeZone: "Africa/Lagos" })}`}
         actions={
           <Button asChild className="bg-brand-blue hover:bg-brand-blue/90">
             <Link to="/orders">View all orders</Link>
@@ -33,6 +34,7 @@ export default function Dashboard() {
         }
       />
 
+      <Requests />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="New orders"
@@ -56,14 +58,16 @@ export default function Dashboard() {
           to="/results"
           tone="green"
         />
-        <KpiCard
-          label="Completed order value"
-          value={formatNaira(revenue)}
-          hint="Delivered & completed orders"
-          icon={Wallet}
-          to="/tests"
-          tone="green"
-        />
+        {owner && (
+          <KpiCard
+            label="Completed order value"
+            value={formatNaira(revenue)}
+            hint="Delivered & completed orders"
+            icon={Wallet}
+            to="/payouts"
+            tone="green"
+          />
+        )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -80,6 +84,11 @@ export default function Dashboard() {
           }
         >
           <ul className="divide-y divide-border">
+            {!recent.length && (
+              <li className="p-5 text-sm text-muted-foreground">
+                Orders will appear here after checkout.
+              </li>
+            )}
             {recent.map((o) => (
               <li key={o.id}>
                 <Link
@@ -91,7 +100,9 @@ export default function Dashboard() {
                       {o.patientName}
                     </span>
                     <span className="block truncate text-[12px] text-muted-foreground">
-                      {o.id} · {o.tests.map((t) => t.name).join(", ")}
+                      {o.visit?.path ?? "Legacy"} · {o.branch} ·{" "}
+                      {o.collection === "home" ? "Home collection" : "Walk-in"} ·{" "}
+                      {o.tests.map((t) => t.name).join(", ")}
                     </span>
                   </span>
                   <span className="text-[13px] font-semibold text-foreground">
@@ -104,8 +115,11 @@ export default function Dashboard() {
           </ul>
         </Surface>
 
-        <Surface title="Activity feed" description="Live updates across the portal">
+        <Surface title="Recent activity" description="Live updates across the portal">
           <ul className="space-y-4 px-4 py-4 sm:px-5">
+            {!activity.length && (
+              <li className="text-sm text-muted-foreground">No recent updates.</li>
+            )}
             {activity.map((a) => (
               <li key={a.id} className="flex gap-3">
                 <span

@@ -30,7 +30,8 @@ function drawHeader(doc: jsPDF, options: PdfOptions, y: number): number {
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
-  if (options.logo) doc.addImage(options.logo, "PNG", 5, 4, 12, 12);
+  if (options.logo)
+    doc.addImage(options.logo, options.logo[0] === 255 ? "JPEG" : "PNG", 5, 4, 12, 12);
   doc.text(options.labName, MARGIN, 14, { maxWidth: 110 });
 
   doc.setFontSize(9);

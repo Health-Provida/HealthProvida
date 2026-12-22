@@ -10,7 +10,7 @@ const key = async () =>
     false,
     ["encrypt", "decrypt"],
   );
-export const bucket = () => db().storage.from("imaging-results");
+export const bucket = (name = "imaging-results") => db().storage.from(name);
 
 export async function validatePdf(raw: Uint8Array<ArrayBuffer>) {
   if (
@@ -46,7 +46,11 @@ export async function validatePdf(raw: Uint8Array<ArrayBuffer>) {
 export async function digest(raw: Uint8Array<ArrayBuffer>) {
   return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", raw))));
 }
-export async function savePrivate(path: string, raw: Uint8Array<ArrayBuffer>) {
+export async function savePrivate(
+  path: string,
+  raw: Uint8Array<ArrayBuffer>,
+  name = "imaging-results",
+) {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
   const iv = btoa(String.fromCharCode(...nonce));
   const data = await crypto.subtle.encrypt(
@@ -54,15 +58,15 @@ export async function savePrivate(path: string, raw: Uint8Array<ArrayBuffer>) {
     await key(),
     raw,
   );
-  const { error } = await bucket().upload(path, data, {
+  const { error } = await bucket(name).upload(path, data, {
     contentType: "application/octet-stream",
     cacheControl: "0",
   });
   if (error) throw error;
   return iv;
 }
-export async function readPrivate(path: string, iv: string) {
-  const { data, error } = await bucket().download(path);
+export async function readPrivate(path: string, iv: string, name = "imaging-results") {
+  const { data, error } = await bucket(name).download(path);
   if (error) throw error;
   return crypto.subtle.decrypt(
     {

@@ -4,15 +4,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Health Provida design system.
- * Blue = interaction, Green = health/success, Teal gradient = brand accent,
- * Slate + white = professional healthcare workspace.
- */
+/* HealthProvida Diagnostic Network */
 
 @theme inline {
   --font-sans:
-    Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -66,55 +62,55 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 
   /* Brand */
-  --brand-blue: oklch(0.652 0.132 231);
-  --brand-green: oklch(0.699 0.155 146);
-  --brand-teal: oklch(0.64 0.11 175);
-  --tint-blue: oklch(0.963 0.017 225);
-  --tint-green: oklch(0.966 0.021 150);
-  --tint-teal: oklch(0.962 0.018 180);
-  --gradient-brand: linear-gradient(135deg, #009dda 0%, #27a693 50%, #4caf50 100%);
+  --brand-blue: #006d3c;
+  --brand-green: #006d3c;
+  --brand-teal: #006875;
+  --tint-blue: #eaf0e7;
+  --tint-green: #f5fbf3;
+  --tint-teal: #d1f7ff;
+  --gradient-brand: linear-gradient(135deg, #3dab6c, #15a2b4);
   --shadow-card: 0 1px 2px 0 oklch(0.257 0.031 246 / 0.05);
-  --shadow-raised: 0 8px 24px -12px oklch(0.257 0.031 246 / 0.22);
+  --shadow-raised: 0 8px 24px rgba(23, 29, 24, 0.06);
 
-  --background: oklch(0.978 0.003 220);
-  --foreground: oklch(0.257 0.031 246);
+  --background: #ffffff;
+  --foreground: #171d18;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.257 0.031 246);
+  --card-foreground: #171d18;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.257 0.031 246);
-  --primary: oklch(0.652 0.132 231);
+  --popover-foreground: #171d18;
+  --primary: #006d3c;
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.963 0.008 225);
-  --secondary-foreground: oklch(0.257 0.031 246);
-  --muted: oklch(0.963 0.008 225);
+  --secondary: #f5fbf3;
+  --secondary-foreground: #171d18;
+  --muted: #f5fbf3;
   --muted-foreground: oklch(0.53 0.024 240);
-  --accent: oklch(0.963 0.017 225);
-  --accent-foreground: oklch(0.652 0.132 231);
+  --accent: #eaf0e7;
+  --accent-foreground: #006d3c;
   --destructive: oklch(0.577 0.212 25.5);
   --destructive-foreground: oklch(1 0 0);
-  --success: oklch(0.699 0.155 146);
+  --success: #006d3c;
   --success-foreground: oklch(1 0 0);
   --warning: oklch(0.79 0.15 75);
-  --warning-foreground: oklch(0.257 0.031 246);
-  --border: oklch(0.917 0.008 230);
-  --input: oklch(0.917 0.008 230);
-  --ring: oklch(0.652 0.132 231);
-  --chart-1: oklch(0.652 0.132 231);
-  --chart-2: oklch(0.699 0.155 146);
-  --chart-3: oklch(0.64 0.11 175);
+  --warning-foreground: #171d18;
+  --border: #d9e6d9;
+  --input: #d9e6d9;
+  --ring: #006d3c;
+  --chart-1: #006d3c;
+  --chart-2: #006d3c;
+  --chart-3: #006875;
   --chart-4: oklch(0.79 0.15 75);
   --chart-5: oklch(0.665 0.021 240);
   --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.257 0.031 246);
-  --sidebar-primary: oklch(0.652 0.132 231);
+  --sidebar-foreground: #171d18;
+  --sidebar-primary: #006d3c;
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.963 0.017 225);
-  --sidebar-accent-foreground: oklch(0.652 0.132 231);
-  --sidebar-border: oklch(0.917 0.008 230);
-  --sidebar-ring: oklch(0.652 0.132 231);
+  --sidebar-accent: #eaf0e7;
+  --sidebar-accent-foreground: #006d3c;
+  --sidebar-border: #d9e6d9;
+  --sidebar-ring: #006d3c;
 }
 
 @layer base {
@@ -157,5 +153,140 @@
 @media print {
   .no-print {
     display: none !important;
+  }
+}
+
+body {
+  font-size: 15px;
+  line-height: 24px;
+}
+h1,
+h2,
+h3 {
+  font-family: Rubik, system-ui, sans-serif;
+}
+code,
+.font-mono {
+  font:
+    500 12px/18px "Fira Code",
+    monospace;
+}
+.lab-box {
+  border: 1px solid #d9e6d9;
+  background: white;
+  padding: 24px;
+  border-radius: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 24px rgba(23, 29, 24, 0.04);
+}
+.lab-box h2 {
+  font:
+    600 20px/28px Rubik,
+    system-ui,
+    sans-serif;
+  margin-bottom: 12px;
+}
+.lab-box p {
+  color: #3e4a40;
+  font-size: 14px;
+  margin-block: 6px;
+}
+.lab-form {
+  display: grid;
+  align-items: end;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.lab-form label,
+.lab-fields label {
+  display: block;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lab-form :is(input:not([type="checkbox"]), textarea, select),
+.lab-fields :is(input, textarea) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #b6c6b7;
+  border-radius: 12px;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 400;
+}
+.lab-fields textarea {
+  min-height: 96px;
+}
+input[type="checkbox"] {
+  accent-color: #006d3c;
+}
+summary,
+button {
+  cursor: pointer;
+}
+button,
+a {
+  transition:
+    color 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+:focus-visible {
+  outline: 2px solid #006875;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .lab-box {
+    padding: 16px;
+  }
+  .lab-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  aside,
+  header,
+  button,
+  nav {
+    display: none !important;
+  }
+  aside + div {
+    padding: 0 !important;
+  }
+  table {
+    min-width: 0 !important;
+    font-size: 10px !important;
+  }
+  td,
+  th {
+    padding: 4px !important;
+  }
+  body:has(#poster) * {
+    visibility: hidden;
+  }
+  #poster,
+  #poster * {
+    visibility: visible !important;
+  }
+  #poster {
+    position: absolute;
+    inset: 20% 10%;
+    text-align: center;
+  }
+  #poster svg {
+    margin: auto;
+    width: 75%;
+    height: auto;
   }
 }

@@ -1237,7 +1237,12 @@ function ConfirmRow({
 }
 
 // ─── Main Booking Page ──────────────────────────────────────────
-export default function BookingPage() {
+import {Navigate} from "react-router-dom";
+export default function BookingPage(){
+ const [query]=useSearchParams();
+ return query.get("type")==="laboratory"?<Navigate replace to="/laboratories"/>:<ClinicBooking/>;
+}
+function ClinicBooking() {
   const { slug = '' } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();

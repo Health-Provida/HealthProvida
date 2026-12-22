@@ -22,7 +22,7 @@ import AuthConfirmPage from '@/pages/AuthConfirmPage';
 const AboutPage = lazy(() => import('@/pages/AboutPage'));
 const ServicesPage = lazy(() => import('@/pages/ServicesPage'));
 const JoinProviderPage = lazy(() => import('@/pages/ProviderApplicationDashboard'));
-const JoinLabPage = lazy(() => import('@/pages/JoinLabPage'));
+const Laboratories=lazy(()=>import("@/pages/Laboratories"));
 const ContactPage = lazy(() => import('@/pages/ContactPage'));
 const ClinicPage = lazy(() => import('@/pages/ClinicPage'));
 const ClinicPhotosPage = lazy(() => import('@/pages/ClinicPhotosPage'));
@@ -47,7 +47,7 @@ const NonDiscriminationPage = lazy(() => import('@/pages/NonDiscriminationPage')
 function LegacyPortalRedirect({ portal }: { portal: Parameters<typeof portalUrl>[0] }) {
   React.useEffect(() => {
     const { pathname, search, hash } = window.location;
-    const path = pathname.slice(portal.length + 1);
+    const path = pathname === "/join-lab" ? "/" : pathname.slice(portal.length + 1);
     const dashboard = portal === 'provider' && /^\/dashboard\/?$/.test(path);
     window.location.replace(portalUrl(portal) + (dashboard ? '/' : path || '/') + search + hash);
   }, [portal]);
@@ -100,7 +100,7 @@ function App() {
               <Route path="/emergency" element={<EmergencyTriagePage />} />
               <Route path="/map" element={<MapPage />} />
               <Route path="/join-provider" element={<ProtectedRoute><JoinProviderPage /></ProtectedRoute>} />
-              <Route path="/join-lab" element={<ProtectedRoute><JoinLabPage /></ProtectedRoute>} />
+              <Route path="/join-lab" element={<LegacyPortalRedirect portal="lab" />} />
 
               {/* Public pages with header/footer */}
               <Route path="*" element={
@@ -110,7 +110,7 @@ function App() {
                     <Suspense fallback={<PageLoader />}>
                     <Routes>
                       <Route path="/" element={<HomePage />} />
-                      <Route path="/imaging" element={<ImagingPage />} />
+                      <Route path="/laboratories" element={<Laboratories/>}/><Route path="/imaging" element={<ImagingPage />} />
                       <Route path="/search" element={<SearchPage />} />
                       <Route path="/about" element={<AboutPage />} />
                       <Route path="/services" element={<ServicesPage />} />

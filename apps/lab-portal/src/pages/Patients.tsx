@@ -56,10 +56,7 @@ export default function Patients() {
                   <td className="px-5 py-3.5 text-muted-foreground">{p.payer}</td>
                   <td className="px-5 py-3.5 text-foreground">{p.lastTest}</td>
                   <td className="px-5 py-3.5">
-                    <Link
-                      to={`/orders/${p.lastOrder}`}
-                      className="text-brand-blue hover:underline"
-                    >
+                    <Link to={`/orders/${p.lastOrder}`} className="text-brand-blue hover:underline">
                       {p.lastOrder}
                     </Link>
                   </td>

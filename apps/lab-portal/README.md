@@ -1,5 +1,9 @@
 # Health Provida Lab Connect
 
+See [Laboratory portal rollout](DEPLOYMENT.md) for the current app, database migrations, configuration and tests. The original prototype brief follows for historical reference.
+
+## Original design brief
+
 HEALTH PROVIDA — DIAGNOSTIC LAB PARTNER PORTAL
 
 Design brief — Frontend-Only Interactive Prototype

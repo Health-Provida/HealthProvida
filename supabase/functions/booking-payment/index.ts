@@ -29,7 +29,13 @@ Deno.serve(async (req) => {
       body.action === "verify"
         ? String(body.reference).startsWith("IMG-")
         : body.serviceType === "imaging";
-    const table = imaging ? "imaging_checkouts" : "booking_checkouts";
+    const lab =
+      body.action === "verify"
+        ? String(body.reference).startsWith("LAB-")
+        : body.serviceType === "lab";
+    if (body.serviceType === "laboratory")
+      return json({ error: "Choose a collection branch in Laboratories." }, 409);
+    const table = lab ? "lab_checkouts" : imaging ? "imaging_checkouts" : "booking_checkouts";
     if (body.action === "verify") {
       const { data: c } = await client
         .from(table)
@@ -54,26 +60,32 @@ Deno.serve(async (req) => {
       return json({ error: "Invalid booking quote" }, 400);
     const { data: c, error: holdError } = await client
       .rpc(
-        imaging ? "begin_imaging_checkout" : "begin_booking_checkout",
-        imaging
+        lab ? "begin_lab_checkout" : imaging ? "begin_imaging_checkout" : "begin_booking_checkout",
+        lab
           ? {
               patient_key: user.id,
-              patient_name: body.patientName,
-              service_key: body.serviceId,
-              request_key: body.requestId ?? null,
-              attribution: body.source ?? "directory",
-              slot: body.startsAt,
+              visit_id: body.visitId,
               expected_kobo: Math.round(body.expectedAmount * 100),
             }
-          : {
-              patient: user.id,
-              slot_key: body.slotId,
-              clinic_key: body.clinicId,
-              kind: body.serviceType,
-              test_key: body.labTestId ?? null,
-              booking_notes: body.notes ?? "",
-              expected_kobo: Math.round(body.expectedAmount * 100),
-            },
+          : imaging
+            ? {
+                patient_key: user.id,
+                patient_name: body.patientName,
+                service_key: body.serviceId,
+                request_key: body.requestId ?? null,
+                attribution: body.source ?? "directory",
+                slot: body.startsAt,
+                expected_kobo: Math.round(body.expectedAmount * 100),
+              }
+            : {
+                patient: user.id,
+                slot_key: body.slotId,
+                clinic_key: body.clinicId,
+                kind: body.serviceType,
+                test_key: body.labTestId ?? null,
+                booking_notes: body.notes ?? "",
+                expected_kobo: Math.round(body.expectedAmount * 100),
+              },
       )
       .single<{
         amount_kobo: number;

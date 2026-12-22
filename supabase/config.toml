@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.imaging-delivery]
 verify_jwt = false
+
+[functions.lab-delivery]
+verify_jwt = false
