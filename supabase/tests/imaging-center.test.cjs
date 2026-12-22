@@ -4,6 +4,7 @@ const imagingFixture = require("./imaging-fixture.cjs");
   const db = await imagingFixture();
   await db.exec(fs.readFileSync("supabase/tests/imaging_center.sql", "utf8"));
   await db.exec(fs.readFileSync("supabase/tests/patient_imaging.sql", "utf8"));
+  await db.exec(fs.readFileSync("supabase/tests/imaging_requests.sql", "utf8"));
   console.log("Integration OK");
   await db.close();
 })().catch((e) => {

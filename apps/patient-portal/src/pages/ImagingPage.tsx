@@ -14,6 +14,7 @@ import {
   type ScanService,
 } from "@/utils/imaging";
 import { payForImaging } from "@/utils/paystack";
+import { RequestForm } from "@/components/ScanRequests";
 import PatientScans from "@/components/PatientScans";
 
 const primary =
@@ -183,6 +184,12 @@ export default function ImagingPage() {
   const directory = useQuery({
     queryKey: ["scan-services"],
     queryFn: services,
+    refetchInterval: (selectedRequest) =>
+      selectedRequest.state.data?.some(
+        (scan) => scan.service_id === params.get("service") && scan.booking_mode === "request",
+      )
+        ? 60000
+        : false,
   });
   const selected = params.get("service");
   const center = params.get("center");
@@ -296,6 +303,11 @@ export default function ImagingPage() {
                   </p>
                 )}
               </details>
+              <p className="text-sm font-semibold text-emerald-800">
+                {scan.booking_mode === "request"
+                  ? "Request to Book · Reply within 2 opening hours"
+                  : "Instant Booking"}
+              </p>
               {scan.next_available && (
                 <p>
                   Next available {scanDate(scan.next_available)} · {time(scan.next_available)} WAT
@@ -327,13 +339,16 @@ export default function ImagingPage() {
                       window.scrollTo(0, 0);
                     }}
                   >
-                    Choose a time
+                    {scan.booking_mode === "request" ? "Request to Book" : "Choose a time"}
                   </button>
                 )
               )}
             </div>
           </div>
-          {selected && !scan.paused && (
+          {selected && !scan.paused && scan.booking_mode === "request" && (
+            <RequestForm scan={scan} source={params.get("source") ?? "directory"} />
+          )}
+          {selected && !scan.paused && scan.booking_mode !== "request" && (
             <Booking
               scan={scan}
               onPaid={() => {

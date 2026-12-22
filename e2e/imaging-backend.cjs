@@ -70,12 +70,14 @@ module.exports = async function backend() {
       case "begin_imaging_checkout":
         return ok(
           (
-            await query(0, "select * from begin_imaging_checkout($1,$2,$3,$4,$5)", [
+            await query(0, "select * from begin_imaging_checkout($1,$2,$3,$4,$5,$6,$7)", [
               body.patient_key,
               body.patient_name,
               body.service_key,
               body.slot,
               body.expected_kobo,
+              body.attribution,
+              body.request_key,
             ])
           )[0],
         );
@@ -225,6 +227,40 @@ module.exports = async function backend() {
         return reply({ ...user(n), full_name: "Test Patient" });
       case "imaging_directory":
         return reply(await query(n, "select * from imaging_directory()"));
+      case "imaging_requests":
+        return reply(
+          (await query(n, "select r from imaging_requests($1) r", [body.center_id])).map(
+            (row) => row.r,
+          ),
+        );
+      case "request_imaging_scan":
+        return reply(
+          (
+            await query(n, "select request_imaging_scan($1,$2,$3,$4,$5,$6,$7) as id", [
+              body.service_key,
+              body.patient_name,
+              body.requested_day,
+              body.preferred_window,
+              body.alternative_window,
+              body.expected_kobo,
+              body.attribution,
+            ])
+          )[0].id,
+        );
+      case "respond_imaging_request":
+        await query(n, "select respond_imaging_request($1,$2,$3,$4)", [
+          body.request_key,
+          body.decision,
+          body.proposed_start,
+          body.decline_reason,
+        ]);
+        return reply(null);
+      case "decide_imaging_request":
+        await query(n, "select decide_imaging_request($1,$2)", [
+          body.request_key,
+          body.accept_time,
+        ]);
+        return reply(null);
       case "imaging_slots":
         return reply(
           await query(n, "select * from imaging_slots($1,$2)", [body.service_key, body.scan_day]),

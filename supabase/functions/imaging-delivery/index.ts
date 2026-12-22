@@ -24,17 +24,19 @@ Deno.serve(async (req) => {
         "Attendance overdue",
       ].includes(j.kind);
       const registration = /^Application |Missing items/.test(j.kind);
-      const route = registration
-        ? "/imaging-center/register"
-        : schedule
-          ? "/imaging-center/schedule"
-          : j.kind === "Confirm prices"
-            ? "/imaging-center/services"
-            : j.kind === "Annual renewal" || /^(Profile |Licence |Document )/.test(j.kind)
-              ? "/imaging-center/verification"
-              : j.kind === "Result ready"
-                ? "/results"
-                : "/appointments";
+      const route = /^(New booking request|Booking request)/.test(j.kind)
+        ? "/imaging-center/appointments"
+        : registration
+          ? "/imaging-center/register"
+          : schedule
+            ? "/imaging-center/schedule"
+            : j.kind === "Confirm prices"
+              ? "/imaging-center/services"
+              : j.kind === "Annual renewal" || /^(Profile |Licence |Document )/.test(j.kind)
+                ? "/imaging-center/verification"
+                : j.kind === "Result ready"
+                  ? "/results"
+                  : "/appointments";
       const message =
         j.kind === "Result ready"
           ? "A private report is ready. Verify your email to open it."

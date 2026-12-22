@@ -1,6 +1,8 @@
 import { supabase } from "./supabase";
 
 export interface ScanService {
+  booking_mode: "instant" | "request";
+  reply_by?: string;
   service_id: string;
   clinic_id: number;
   paused: boolean;
@@ -62,7 +64,7 @@ export const money = (amount: number) =>
     minimumFractionDigits: 0,
   }).format(amount);
 
-async function list<T>(name: string, args = {}): Promise<T[]> {
+export async function list<T>(name: string, args = {}): Promise<T[]> {
   if (!supabase) throw new Error("Imaging is unavailable.");
   const records: T[] = [];
   for (let offset = 0; ; offset += 500) {

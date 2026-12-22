@@ -45,6 +45,7 @@ export type ImagingService = {
   turnaround: string;
   active: boolean;
   confirmed: boolean;
+  booking_mode: "instant" | "request";
   catalog_code?: string;
   accessibility?: string;
   price_type?: string;

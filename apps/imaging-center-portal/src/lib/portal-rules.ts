@@ -1,5 +1,35 @@
 import type { AppointmentStatus, OrderStatus } from "./types";
 
+export type ScanRequest = {
+  id: string;
+  patient: string;
+  service_id: string;
+  service: string;
+  location: string;
+  duration: number;
+  scan_day: string;
+  preferred: string;
+  alternative: string | null;
+  reply_by: string;
+  escalated_at: string | null;
+  reason: string | null;
+  starts_at: string | null;
+  status: "Requested" | "Proposed" | "Accepted" | "Declined" | "Expired" | "Withdrawn";
+};
+
+export function matchesWindow(
+  request: Pick<ScanRequest, "scan_day" | "preferred" | "alternative">,
+  date: string,
+  time: string,
+) {
+  const period = time < "12:00" ? "Morning" : time < "17:00" ? "Afternoon" : "Evening";
+  return (
+    !!time &&
+    date === request.scan_day &&
+    (request.preferred === period || request.alternative === period)
+  );
+}
+
 export function canRecordAttendance(status: AppointmentStatus, appointmentStart: Date, now: Date) {
   if (["Attended", "No-show", "Cancelled"].includes(status)) return false;
   const elapsed = now.getTime() - appointmentStart.getTime();

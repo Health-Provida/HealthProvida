@@ -60,6 +60,7 @@ Deno.serve(async (req) => {
               patient_key: user.id,
               patient_name: body.patientName,
               service_key: body.serviceId,
+              request_key: body.requestId ?? null,
               attribution: body.source ?? "directory",
               slot: body.startsAt,
               expected_kobo: Math.round(body.expectedAmount * 100),

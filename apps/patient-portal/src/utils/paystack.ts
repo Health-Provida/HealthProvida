@@ -48,10 +48,12 @@ export function payForImaging(
   expectedAmount: number,
   source = "directory",
   onHold?: (until: string) => void,
+  requestId?: string,
 ) {
   return checkout(
     {
       serviceType: "imaging",
+      requestId,
       source,
       serviceId,
       startsAt,

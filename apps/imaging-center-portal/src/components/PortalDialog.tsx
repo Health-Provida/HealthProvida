@@ -517,6 +517,7 @@ export default function PortalDialog({
                     catalog_code: val("catalog") || null,
                     accessibility: val("accessibility"),
                     price_type: val("basis"),
+                    booking_mode: val("booking_mode"),
                     confirmed: true,
                   };
                   void run(
@@ -576,6 +577,17 @@ export default function PortalDialog({
                       className="field"
                       defaultValue={service?.price}
                     />
+                  </label>
+                  <label className="form-field">
+                    Patient booking mode
+                    <select
+                      name="booking_mode"
+                      className="field"
+                      defaultValue={service?.booking_mode ?? "instant"}
+                    >
+                      <option value="instant">Instant Booking · Live schedule</option>
+                      <option value="request">Request to Book · Reply in 2 open hours</option>
+                    </select>
                   </label>
                   <label className="form-field">
                     Duration (minutes)

@@ -22,6 +22,7 @@ import { shortDate, save } from "@/lib/api";
 import { needsPriceCheck } from "@/lib/portal-rules";
 import { money, exportCsv, sameDay } from "@/lib/format";
 import { canPerformScan, nextOrderStatus } from "@/lib/portal-rules";
+import { ScanRequests } from "@/components/ScanRequests";
 import { MiniBars } from "@/components/MiniBars";
 import {
   ActionDots,
@@ -86,6 +87,7 @@ export function Dashboard() {
           </button>
         )}
       </PageHeader>
+      {canBook && <ScanRequests summary />}
       <div className="metrics-grid">
         <StatCard
           title="Today's appointments"
@@ -339,6 +341,7 @@ export function AppointmentsPage() {
           <ClipboardCheck size={15} /> Check in patient
         </button>
       </PageHeader>
+      <ScanRequests />
       <section className="card card-pad">
         <div className="tabs-row">
           {tabs.map((tab) => (
@@ -706,9 +709,9 @@ export function ServicesPage() {
           icon={Banknote}
         />
         <StatCard
-          title="Booking mode"
-          value="Instant"
-          note="slot-based scan bookings"
+          title="Request to Book"
+          value={services.filter((item) => item.booking_mode === "request").length}
+          note="services requiring a reply"
           icon={CalendarPlus}
         />
       </div>
@@ -800,7 +803,7 @@ export function ServicesPage() {
               <td>{service.duration} min</td>
               <td>{service.turnaround}</td>
               <td>
-                <Badge>Instant</Badge>
+                <Badge>{service.booking_mode === "request" ? "Request to Book" : "Instant"}</Badge>
               </td>
               <td>
                 <Badge>{service.active ? "Active" : "Paused"}</Badge>

@@ -29,14 +29,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Search,
-  MessageCircle,
-  Inbox,
-  Archive,
-  CheckCheck,
-  Send,
-} from "lucide-react";
+import { Search, MessageCircle, Inbox, Archive, CheckCheck, Send } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { toast } from "sonner";
 
@@ -64,19 +57,108 @@ async function fetchContactMessages(): Promise<ContactMessage[]> {
   return data ?? [];
 }
 
-async function updateContactMessage(
-  id: string,
-  patch: { status?: string; admin_reply?: string },
-) {
+async function updateContactMessage(id: string, patch: { status?: string; admin_reply?: string }) {
   if (!supabase) throw new Error("Database unavailable");
   const { data, error } = await supabase
     .from("contact_messages")
-    .update({ ...patch, is_read:true, updated_at: new Date().toISOString() })
+    .update({ ...patch, is_read: true, updated_at: new Date().toISOString() })
     .eq("id", id)
     .select()
     .single();
   if (error) throw new Error(error.message);
   return data;
+}
+
+type Escalation = {
+  id: string;
+  center: string;
+  location: string;
+  reply_by: string;
+  status: "Requested" | "Expired";
+  followed_up_at: string | null;
+};
+
+function ScanEscalations() {
+  const [expired, showExpired] = useState(false);
+  const queue = useQuery({
+    queryKey: ["imaging-escalations"],
+    refetchInterval: 10000,
+    gcTime: 0,
+    queryFn: async () => {
+      if (!supabase) throw new Error("Database unavailable");
+      const rows: Escalation[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase
+          .rpc("imaging_request_escalations")
+          .range(offset, offset + 499);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < 500) return rows;
+      }
+    },
+  });
+  const remind = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase!.rpc("follow_up_imaging_request", { request_key: id });
+      if (error) throw error;
+    },
+    onSuccess: () => toast.success("Reminder queued for the imaging center"),
+    onError: () => toast.error("Unable to send reminder. Check the latest request status."),
+    onSettled: () => queue.refetch(),
+  });
+  if (queue.isError)
+    return (
+      <Button variant="outline" onClick={() => queue.refetch()}>
+        Scan escalations unavailable. Retry
+      </Button>
+    );
+  if (!queue.data?.length) return null;
+  const active = queue.data.filter((row) => row.status === "Requested");
+  return (
+    <section className="rounded-xl border bg-card p-4 space-y-3" aria-label="Imaging escalations">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Scan requests · {active.length} awaiting response</h2>
+        <Button variant="outline" onClick={() => showExpired(!expired)}>
+          {expired
+            ? "Show open tasks"
+            : "Expired requests (" + (queue.data.length - active.length) + ")"}
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Requests escalate after one opening hour. Reminders keep the original two-hour deadline.
+      </p>
+      {(expired ? queue.data.filter((row) => row.status === "Expired") : active).map((row) => (
+        <div
+          key={row.id}
+          className="flex flex-wrap justify-between items-center gap-3 border-t pt-3 text-sm"
+        >
+          <div>
+            <strong>
+              {row.center} · {row.location}
+            </strong>
+            <p>
+              {row.id.slice(0, 8)} · {expired ? "Expired" : "Reply due"}{" "}
+              {new Date(row.reply_by).toLocaleString("en-GB", {
+                timeZone: "Africa/Lagos",
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}{" "}
+              WAT
+            </p>
+          </div>
+          {expired ? (
+            <span>Closed</span>
+          ) : row.followed_up_at ? (
+            <span>Reminder queued</span>
+          ) : (
+            <Button disabled={remind.isPending} onClick={() => remind.mutate(row.id)}>
+              Remind center
+            </Button>
+          )}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 export default function ContactMessages() {
@@ -93,13 +175,8 @@ export default function ContactMessages() {
   });
 
   const mutation = useMutation({
-    mutationFn: ({
-      id,
-      patch,
-    }: {
-      id: string;
-      patch: { status?: string; admin_reply?: string };
-    }) => updateContactMessage(id, patch),
+    mutationFn: ({ id, patch }: { id: string; patch: { status?: string; admin_reply?: string } }) =>
+      updateContactMessage(id, patch),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["contact-messages"] });
       toast.success("Message updated");
@@ -128,6 +205,7 @@ export default function ContactMessages() {
         description="Incoming support and contact form submissions"
       />
 
+      <ScanEscalations />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Total Messages" value={messages.length} icon={MessageCircle} />
         <StatCard label="Unread" value={unreadCount} icon={Inbox} />
@@ -189,10 +267,7 @@ export default function ContactMessages() {
               </TableRow>
             ) : (
               filtered.map((msg) => (
-                <TableRow
-                  key={msg.id}
-                  className={msg.status === "new" ? "font-medium" : ""}
-                >
+                <TableRow key={msg.id} className={msg.status === "new" ? "font-medium" : ""}>
                   <TableCell>{msg.name}</TableCell>
                   <TableCell className="text-muted-foreground">{msg.email}</TableCell>
                   <TableCell className="max-w-[200px] truncate">{msg.subject}</TableCell>
@@ -286,9 +361,15 @@ export default function ContactMessages() {
               <CheckCheck className="mr-1.5 h-3.5 w-3.5" />
               Mark read
             </Button>
-            {selectedMsg && <Button asChild variant="outline" disabled={!reply.trim()}>
-              <a href={`mailto:${encodeURIComponent(selectedMsg.email)}?subject=${encodeURIComponent("Re: " + selectedMsg.subject)}&body=${encodeURIComponent(reply)}`}>Open email draft</a>
-            </Button>}
+            {selectedMsg && (
+              <Button asChild variant="outline" disabled={!reply.trim()}>
+                <a
+                  href={`mailto:${encodeURIComponent(selectedMsg.email)}?subject=${encodeURIComponent("Re: " + selectedMsg.subject)}&body=${encodeURIComponent(reply)}`}
+                >
+                  Open email draft
+                </a>
+              </Button>
+            )}
             <Button
               size="sm"
               onClick={() => {

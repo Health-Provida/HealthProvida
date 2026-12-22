@@ -6,9 +6,18 @@ import {
   isPdfResult,
   nextOrderStatus,
   needsPriceCheck,
+  matchesWindow,
 } from "@/lib/portal-rules";
 
 describe("imaging portal operational rules", () => {
+  it("requires a counter-offer outside the patient's date and WAT windows", () => {
+    const request = { scan_day: "2027-01-02", preferred: "Morning", alternative: "Evening" };
+    expect(matchesWindow(request, request.scan_day, "11:59")).toBe(true);
+    expect(matchesWindow(request, request.scan_day, "12:00")).toBe(false);
+    expect(matchesWindow(request, request.scan_day, "16:59")).toBe(false);
+    expect(matchesWindow(request, request.scan_day, "17:00")).toBe(true);
+    expect(matchesWindow(request, "2027-01-03", "09:00")).toBe(false);
+  });
   it("allows attendance to be recorded from 15 minutes after the scan slot", () => {
     const start = new Date("2026-12-17T09:00:00");
     expect(canRecordAttendance("Confirmed", start, new Date("2026-12-17T09:14:59"))).toBe(false);

@@ -34,5 +34,6 @@ module.exports = async function imagingFixture() {
       .replace(/do \$keys\$[\s\S]*?end \$keys\$;/, "") + "commit;",
   );
   await db.exec(fs.readFileSync("supabase/migrations/20261225_imaging_continuity.sql", "utf8"));
+  await db.exec(fs.readFileSync("supabase/migrations/20261226_imaging_requests.sql", "utf8"));
   return db;
 };

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { MyScanRequests } from "./ScanRequests";
 import ScanActions from "./ScanActions";
 import { ScanLine } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -29,9 +30,12 @@ export default function PatientScans({ reportsOnly = false }: { reportsOnly?: bo
       setError(e instanceof Error ? e.message : "Please try again.");
     } finally {
       await Promise.all(
-        [["patient-scans", user?.id], ["scan-times"], ["scan-services"]].map((queryKey) =>
-          client.invalidateQueries({ queryKey }),
-        ),
+        [
+          ["patient-scans", user?.id],
+          ["my-scan-requests", user?.id],
+          ["scan-times"],
+          ["scan-services"],
+        ].map((queryKey) => client.invalidateQueries({ queryKey })),
       );
       setBusy(false);
     }
@@ -65,6 +69,7 @@ export default function PatientScans({ reportsOnly = false }: { reportsOnly?: bo
           Download shared report
         </button>
       )}
+      {!reportsOnly && <MyScanRequests />}
       {scans.isLoading && <p role="status">Loading scans…</p>}
       {scans.isError && (
         <p role="alert">
@@ -78,7 +83,7 @@ export default function PatientScans({ reportsOnly = false }: { reportsOnly?: bo
         <p className="mt-2 text-sm text-gray-600">
           {reportsOnly
             ? "Your reports will appear here after the centre completes its review."
-            : "You have no scan bookings yet."}
+            : "No confirmed scans or active checkout holds."}
         </p>
       )}
       {error && (
