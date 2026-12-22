@@ -46,19 +46,26 @@ export function payForImaging(
   startsAt: string,
   patientName: string,
   expectedAmount: number,
+  source = "directory",
+  onHold?: (until: string) => void,
 ) {
-  return checkout({
-    serviceType: "imaging",
-    serviceId,
-    startsAt,
-    patientName,
-    expectedAmount,
-  });
+  return checkout(
+    {
+      serviceType: "imaging",
+      source,
+      serviceId,
+      startsAt,
+      patientName,
+      expectedAmount,
+    },
+    onHold,
+  );
 }
 
-async function checkout(request: Record<string, unknown>) {
+async function checkout(request: Record<string, unknown>, onHold?: (until: string) => void) {
   const { default: Paystack } = await import("@paystack/inline-js");
-  const { accessCode, reference } = await paymentRequest(request);
+  const { accessCode, reference, expiresAt } = await paymentRequest(request);
+  if (expiresAt) onHold?.(expiresAt);
   await new Promise<void>((resolve, reject) =>
     new Paystack().resumeTransaction(accessCode, {
       onSuccess: () => resolve(),
@@ -79,9 +86,7 @@ async function checkout(request: Record<string, unknown>) {
 export async function verifyPayment(reference: string) {
   const receipt = await paymentRequest({ action: "verify", reference });
   if (receipt.state === "failed")
-    throw new Error(
-      "Payment failed. Please choose an available time to try again.",
-    );
+    throw new Error("Payment failed. Please choose an available time to try again.");
   if (receipt.state !== "completed")
     throw new Error(
       "Your payment is awaiting reconciliation. Keep reference " +

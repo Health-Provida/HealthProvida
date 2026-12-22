@@ -6,7 +6,7 @@ import {
   type Service,
 } from "../../../../supabase/functions/imaging-registration/model";
 import { useState } from "react";
-import { Plus, Trash2, MapPin } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 type Props = { a: Application; patch: (changes: Partial<Application>) => void };
 function Field({
@@ -205,45 +205,7 @@ export function Branches({ a, patch }: Props) {
                 change={(landmark) => update({ landmark })}
               />
             </div>
-            <details className="mt-5">
-              <summary>
-                <MapPin className="inline" size={18} /> Location on map (optional)
-              </summary>
-              <div className="reg-grid mt-3">
-                <Field
-                  label="Latitude"
-                  type="number"
-                  step="any"
-                  min={-90}
-                  max={90}
-                  value={b.latitude}
-                  change={(latitude) => update({ latitude })}
-                />
-                <Field
-                  label="Longitude"
-                  type="number"
-                  step="any"
-                  min={-180}
-                  max={180}
-                  value={b.longitude}
-                  change={(longitude) => update({ longitude })}
-                />
-              </div>
-              <a
-                target="_blank"
-                rel="noreferrer"
-                href={
-                  "https://www.google.com/maps/search/?api=1&query=" +
-                  encodeURIComponent(
-                    b.latitude && b.longitude
-                      ? b.latitude + "," + b.longitude
-                      : [b.street, b.city, b.state, "Nigeria"].join(", "),
-                  )
-                }
-              >
-                Check location on Google Maps
-              </a>
-            </details>
+
             <hr className="my-6" />
             <h2>Operating hours</h2>
             <button

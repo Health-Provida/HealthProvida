@@ -76,3 +76,28 @@ describe("imaging registration", () => {
     expect(validate(a, 2)).toBeTruthy();
   });
 });
+
+it("requires configured evidence and rejects superseded signatures", () => {
+  const a = fixture();
+  const rules = {
+    required: ["professional" as const],
+    versions: { terms: "1", fees: "2", data: "1" },
+  };
+  expect(validate(a, 3, rules)).toContain("Professional");
+  a.professional = "owner/licence.pdf";
+  a.versions = { ...rules.versions, fees: "1" };
+  expect(validate(a, 3, rules)).toContain("Fee agreement");
+  a.versions.fees = "2";
+  expect(validate(a, 3, rules)).toBe("");
+});
+
+it("keeps each reapplication and signer's versions independent", () => {
+  const a = fixture();
+  a.versions = { terms: "v1", fees: "v2", data: "v3" };
+  const record = applicationRows(a, "first-user", "retry-group")[0];
+  expect(record.operating_hours[7]).toMatchObject({
+    imaging: { group: "retry-group", versions: { terms: "v1", fees: "v2", data: "v3" } },
+  });
+  expect(record.applicant_id).toBe("first-user");
+  expect(record.registration_document).toBeNull();
+});

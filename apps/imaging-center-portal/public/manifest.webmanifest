@@ -1,0 +1,14 @@
+{
+  "id": "/imaging-center/",
+  "name": "Health Provida Imaging Center",
+  "short_name": "Imaging",
+  "start_url": "/imaging-center/dashboard",
+  "scope": "/imaging-center/",
+  "display": "standalone",
+  "background_color": "#F8FAF9",
+  "theme_color": "#064E3B",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

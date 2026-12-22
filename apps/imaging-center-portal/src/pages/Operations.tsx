@@ -19,6 +19,7 @@ import {
 import { useState } from "react";
 import { usePortal } from "@/lib/workspace";
 import { shortDate, save } from "@/lib/api";
+import { needsPriceCheck } from "@/lib/portal-rules";
 import { money, exportCsv, sameDay } from "@/lib/format";
 import { canPerformScan, nextOrderStatus } from "@/lib/portal-rules";
 import { MiniBars } from "@/components/MiniBars";
@@ -71,7 +72,7 @@ export function Dashboard() {
     <>
       <PageHeader
         title={center.clinics.practitioner_name}
-        subtitle="Here's what's happening at your imaging centre today."
+        subtitle="Here's what's happening at your imaging center today."
         eyebrow={date.toUpperCase()}
       >
         {canBook && (
@@ -233,7 +234,7 @@ export function Dashboard() {
                 <span className="task-text">
                   <span className="task-title">Confirm service pricing</span>
                   <span className="task-copy">
-                    {services.filter((service) => !service.confirmed).length} prices need a quick
+                    {services.filter((item) => needsPriceCheck(item)).length} prices need a quick
                     review
                   </span>
                 </span>
@@ -249,7 +250,7 @@ export function Dashboard() {
               </span>
               <span className="task-text">
                 <span className="task-title">Review next week's availability</span>
-                <span className="task-copy">Check the centre schedule and blocked dates</span>
+                <span className="task-copy">Check the center schedule and blocked dates</span>
               </span>
               <ArrowRight size={14} className="text-muted-foreground" />
             </button>
@@ -423,6 +424,9 @@ export function AppointmentsPage() {
               <td>{item.location}</td>
               <td>
                 <Badge>{item.payment}</Badge>
+                <div className="table-secondary">
+                  {item.eligibility || "Eligibility unconfirmed"}
+                </div>
               </td>
               <td>
                 {item.hmo === "—" ? (
@@ -433,6 +437,7 @@ export function AppointmentsPage() {
               </td>
               <td>
                 <Badge>{item.status}</Badge>
+                <div className="table-secondary">Intent · {item.intent || "Unknown"}</div>
               </td>
               <td>
                 <ActionDots onClick={() => onDialog({ kind: "appointment", id: item.id })} />
@@ -696,7 +701,7 @@ export function ServicesPage() {
         />
         <StatCard
           title="Price confirmations due"
-          value={services.filter((item) => !item.confirmed).length}
+          value={services.filter((item) => needsPriceCheck(item)).length}
           note="review these prices"
           icon={Banknote}
         />
@@ -707,11 +712,11 @@ export function ServicesPage() {
           icon={CalendarPlus}
         />
       </div>
-      {services.some((item) => !item.confirmed) && (
+      {services.some((item) => needsPriceCheck(item)) && (
         <div className="warning-banner flex items-center justify-between gap-3">
           <span>
             <strong>Price confirmation reminder.</strong>{" "}
-            {services.filter((item) => !item.confirmed).length} listed services need a pricing
+            {services.filter((item) => needsPriceCheck(item)).length} listed services need a pricing
             check.
           </span>
           <button className="text-link" onClick={() => setFilter("All categories")}>
@@ -778,7 +783,15 @@ export function ServicesPage() {
               <td>{service.location}</td>
               <td className="font-semibold">
                 {money(service.price)}
-                {!service.confirmed && (
+                <div className="table-secondary">
+                  {service.price_type} {service.updated_at && " · " + shortDate(service.updated_at)}
+                </div>
+                {service.confirmed && needsPriceCheck(service) && (
+                  <button className="text-link" onClick={() => onConfirm(service.id)}>
+                    Reconfirm price
+                  </button>
+                )}
+                {needsPriceCheck(service) && (
                   <span className="ml-2 text-status-amber" title="Price confirmation due">
                     •
                   </span>

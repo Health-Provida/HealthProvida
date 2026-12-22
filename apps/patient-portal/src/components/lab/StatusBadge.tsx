@@ -1,6 +1,5 @@
 /**
  * StatusBadge — color-coded pill for order/sample/result/test status.
- * Converted from the Lovable TSX version to JSX with Tailwind v3 classes.
  */
 import React from 'react';
 

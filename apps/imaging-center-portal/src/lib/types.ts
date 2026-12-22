@@ -14,6 +14,9 @@ export type Appointment = {
   time: string;
   status: AppointmentStatus;
   payment: string;
+  eligibility?: string;
+  policy?: { cutoff_hours?: number; refund_percent?: number };
+  intent?: string;
   hmo: string;
   orderId?: string;
 };
@@ -28,7 +31,8 @@ export type ImagingOrder = {
   status: OrderStatus;
   turnaround: string;
   resultUploaded: boolean;
-  resultPath: string | null;
+  version: number;
+  assignedTo?: string;
 };
 
 export type ImagingService = {
@@ -41,6 +45,11 @@ export type ImagingService = {
   turnaround: string;
   active: boolean;
   confirmed: boolean;
+  catalog_code?: string;
+  accessibility?: string;
+  price_type?: string;
+  updated_at?: string;
+  price_checked_at?: string;
 };
 
 export type Notice = {

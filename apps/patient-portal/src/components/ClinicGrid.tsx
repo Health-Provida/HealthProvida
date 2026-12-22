@@ -1,3 +1,4 @@
+import DiagnosticTag,{imagingCenter} from "@/components/DiagnosticTag";
 import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect } from 'react';
 import { Star, MapPin, Phone, Clock, Heart, X, Calendar, Shield, Stethoscope } from 'lucide-react';
@@ -425,7 +426,7 @@ function ClinicDialog({ clinic, isOpen, onClose }) {
             />
             <div className="min-w-0 flex-1">
               <h2 className="text-lg sm:text-2xl font-bold text-gray-900 truncate">{clinic.practitioner_name}</h2>
-              <p className="text-sm sm:text-base text-blue-600 font-medium truncate">{clinic.practice_type}</p>
+              <p className="text-sm sm:text-base text-blue-600 font-medium truncate"><DiagnosticTag clinic={clinic}/></p>
               <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-2 text-xs sm:text-sm">
                 <div className="flex items-center">
                   <Star className="w-3 h-3 sm:w-4 sm:h-4 text-yellow-400 fill-current mr-1" />
@@ -598,7 +599,7 @@ function ClinicCard({ clinic, onClick }) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h3 className="text-base sm:text-xl font-bold text-gray-900 truncate">{clinic.practitioner_name}</h3>
-            <p className="text-xs sm:text-sm text-blue-600 font-medium truncate mt-0.5">{clinic.practice_type}</p>
+            <p className="text-xs sm:text-sm text-blue-600 font-medium truncate mt-0.5"><DiagnosticTag clinic={clinic}/></p>
           </div>
           <button
             onClick={(e) => {
@@ -673,7 +674,7 @@ export default function ClinicCardsApp() {
   }, [clinics]);
 
   const navigateToClinic = (clinic) => {
-    window.open(getClinicUrl(clinic), '_blank');
+    window.open(imagingCenter(clinic)?"/imaging?center="+clinic.id:getClinicUrl(clinic), '_blank');
   };
 
   return (

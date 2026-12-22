@@ -7,7 +7,7 @@ export type Section =
   | "Payments & Payouts"
   | "Performance"
   | "Reviews"
-  | "Centre Profile"
+  | "Center Profile"
   | "Verification"
   | "Team & Staff"
   | "Settings"
@@ -23,7 +23,7 @@ export const paths: Record<Section, string> = {
   "Payments & Payouts": "/payments",
   Performance: "/performance",
   Reviews: "/reviews",
-  "Centre Profile": "/profile",
+  "Center Profile": "/profile",
   Verification: "/verification",
   "Team & Staff": "/team",
   Settings: "/settings",

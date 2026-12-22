@@ -1,3 +1,6 @@
+import { fundingLabel } from "@/lib/portal-rules";
+import { OwnerTools } from "../components/OwnerTools";
+import { invoke } from "../lib/access";
 import { useState } from "react";
 import {
   Banknote,
@@ -41,7 +44,10 @@ export function SchedulePage() {
       a.status !== "Cancelled" &&
       (location === "All locations" || a.location === location),
   );
-  const block = blocks.find((b) => b.day === date);
+  const branch = location === "All locations" ? "" : location;
+  const config = center.locations?.[branch];
+  const affected = schedule.filter((a) => a.status !== "No-show");
+  const block = blocks.find((b) => b.day === date && (!b.location || b.location === branch));
   const update = (values: object) =>
     run(() => save("imaging_centers", "clinic_id", id, values), "Availability updated");
   return (
@@ -149,6 +155,7 @@ export function SchedulePage() {
                     insert("imaging_blockouts", {
                       clinic_id: id,
                       day: date,
+                      location: branch,
                       reason: form.get("reason"),
                     }),
                   "Date blocked for new bookings",
@@ -162,13 +169,27 @@ export function SchedulePage() {
                 required
                 placeholder="Reason for closure"
               />
-              <button className="btn btn-secondary" disabled={busy}>
-                Block day at all locations
+              {!!affected.length && (
+                <p className="warning-banner">
+                  {affected.length} bookings above overlap this block. Resolve them before closing.
+                </p>
+              )}
+              <button className="btn btn-secondary" disabled={busy || !!affected.length}>
+                Block day · {location}
               </button>
             </form>
           )}
         </section>
         <div className="flex flex-col gap-3">
+          {owner && (
+            <button
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() => update({ confirmed_at: new Date().toISOString() })}
+            >
+              No changes · Confirm availability
+            </button>
+          )}
           <section className="card card-pad">
             <SectionHead
               title="Imaging bookings"
@@ -196,7 +217,7 @@ export function SchedulePage() {
               }
             />
             <form
-              key={center.confirmed_at}
+              key={String(center.confirmed_at) + location}
               onSubmit={(e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
@@ -212,12 +233,68 @@ export function SchedulePage() {
                       "Choose a valid start and end time or leave both blank for closed days.",
                     );
                   return save("imaging_centers", "clinic_id", id, {
-                    hours,
+                    ...(branch
+                      ? {
+                          locations: {
+                            ...center.locations,
+                            [branch]: {
+                              hours,
+                              capacity: Number(data.get("capacity")),
+                              notice: Number(data.get("notice")),
+                              buffer: Number(data.get("buffer")),
+                            },
+                          },
+                        }
+                      : { hours }),
+                    schedule_time: data.get("summary"),
                     confirmed_at: new Date().toISOString(),
                   });
                 }, "Operating hours saved");
               }}
             >
+              {owner && (
+                <div className="grid gap-3 my-4">
+                  <label className="form-field">
+                    Daily email schedule (WAT)
+                    <input
+                      className="field"
+                      type="time"
+                      name="summary"
+                      required
+                      defaultValue={center.schedule_time ?? "07:00"}
+                    />
+                  </label>
+                  {branch ? (
+                    <>
+                      {(
+                        [
+                          ["capacity", "Concurrent scans", 1, 100],
+                          ["buffer", "Buffer (minutes)", 0, 720],
+                          ["notice", "Minimum notice (minutes)", 0, 43200],
+                        ] as const
+                      ).map(([name, label, min, max]) => (
+                        <label className="form-field" key={name}>
+                          {label}
+                          <input
+                            className="field"
+                            required
+                            type="number"
+                            name={name}
+                            min={min}
+                            max={max}
+                            defaultValue={config?.[name] ?? min}
+                          />
+                        </label>
+                      ))}
+                    </>
+                  ) : (
+                    <p>
+                      Choose a location to set its capacity, buffer and minimum notice. These hours
+                      apply to locations without overrides.
+                    </p>
+                  )}
+                </div>
+              )}
               {days.map((name, i) => (
                 <div
                   className="flex flex-wrap items-center justify-between border-b border-border py-2 text-[11px]"
@@ -233,7 +310,7 @@ export function SchedulePage() {
                         name={k + i}
                         disabled={!owner}
                         aria-label={name + " " + k}
-                        defaultValue={center.hours[i + 1]?.[k]}
+                        defaultValue={(config?.hours ?? center.hours)[i + 1]?.[k]}
                       />
                     ))}
                   </div>
@@ -254,11 +331,27 @@ export function SchedulePage() {
 }
 
 export function PaymentsPage() {
-  const { transactions } = usePortal();
+  const { transactions: payments, appointments } = usePortal();
+  const byId = new Map(appointments.map((a) => [a.id, a]));
+  const transactions = payments.map((t) => {
+    const booking = byId.get(t.appointment_id);
+    return { ...t, code: booking?.code, funding: fundingLabel(booking) };
+  });
+  const [funding, filterFunding] = useState("");
+  const sources = [...new Set(transactions.map((t) => t.funding))].sort();
+  const visible = transactions.filter((t) => !funding || t.funding === funding);
   const [tab, setTab] = useState("Transactions");
   const sum = (s: string) =>
-    money(transactions.filter((t) => t.status === s).reduce((a, t) => a + t.amount, 0));
-  const filtered = transactions.filter(
+    money(
+      visible
+        .filter((t) => t.status === s)
+        .reduce(
+          (total, t) =>
+            total + Number(s === "Refund pending" ? (t.refund_amount ?? t.amount) : t.amount),
+          0,
+        ),
+    );
+  const filtered = visible.filter(
     (t) =>
       tab === "Transactions" ||
       (tab === "Refunds" ? t.status.startsWith("Refund") : t.status === "Settled"),
@@ -269,6 +362,17 @@ export function PaymentsPage() {
         title="Payments & payouts"
         subtitle="Payment records received for imaging appointments."
       >
+        <select
+          className="select-field"
+          aria-label="Funding source"
+          value={funding}
+          onChange={(event) => filterFunding(event.target.value)}
+        >
+          <option value="">All funding sources</option>
+          {sources.map((source) => (
+            <option key={source}>{source}</option>
+          ))}
+        </select>
         <button
           className="btn btn-secondary"
           disabled={!filtered.length}
@@ -304,13 +408,33 @@ export function PaymentsPage() {
             </button>
           ))}
         </div>
-        <DataTable headers={["REFERENCE", "BOOKING", "DATE", "AMOUNT", "STATUS"]}>
+        <DataTable
+          headers={[
+            "REFERENCE",
+            "BOOKING",
+            "FUNDING",
+            "DATE",
+            "AMOUNT",
+            "FEES",
+            "GATEWAY",
+            "SETTLEMENT",
+            "REFUND",
+            "STATUS",
+          ]}
+        >
           {filtered.map((t) => (
             <tr key={t.id}>
               <td>{t.reference}</td>
-              <td>{t.appointment_id.slice(0, 8)}</td>
+              <td>{t.code ?? t.appointment_id.slice(0, 8)}</td>
+              <td>{t.funding}</td>
               <td>{shortDate(t.created_at)}</td>
               <td>{money(t.amount)}</td>
+              <td>{money(t.fees ?? 0)}</td>
+              <td>{t.gateway_status ?? "—"}</td>
+              <td>{t.scheduled_settlement ? shortDate(t.scheduled_settlement) : "Pending"}</td>
+              <td>
+                {t.refund_status ?? "—"} {t.refund_amount && money(t.refund_amount)}
+              </td>
               <td>
                 <Badge>{t.status}</Badge>
               </td>
@@ -318,6 +442,7 @@ export function PaymentsPage() {
           ))}
         </DataTable>
       </section>
+      <OwnerTools view="finance" />
     </>
   );
 }
@@ -334,7 +459,7 @@ export function PerformancePage() {
     : "—";
   return (
     <>
-      <PageHeader title="Performance" subtitle="All-time activity across the centre.">
+      <PageHeader title="Performance" subtitle="All-time activity across the center.">
         <button
           className="btn btn-secondary"
           onClick={() =>
@@ -346,6 +471,7 @@ export function PerformancePage() {
           Export report
         </button>
       </PageHeader>
+      <OwnerTools view="growth" />
       <div className="metrics-grid">
         <StatCard
           title="Bookings"
@@ -379,7 +505,7 @@ export function ReviewsPage() {
   );
   return (
     <>
-      <PageHeader title="Reviews" subtitle="Read patient feedback and record a centre response.">
+      <PageHeader title="Reviews" subtitle="Read patient feedback and record a center response.">
         <select
           className="select-field"
           aria-label="Response filter"
@@ -390,7 +516,11 @@ export function ReviewsPage() {
           <option>Needs response</option>
         </select>
       </PageHeader>
-      {!list.length && <div className="card empty-state">No reviews in this view.</div>}
+      <OwnerTools
+        view="reviews"
+        needsResponse={filter === "Needs response"}
+        hasOtherReviews={list.length > 0}
+      />
       {list.map((r) => {
         const previous = replies.find((i) => i.review_id === r.id);
         return (
@@ -404,13 +534,11 @@ export function ReviewsPage() {
                 const reply = String(new FormData(e.currentTarget).get("reply")).trim();
                 void run(
                   () =>
-                    previous
-                      ? save("imaging_replies", "review_id", r.id, { reply })
-                      : insert("imaging_replies", {
-                          clinic_id: center.clinic_id,
-                          review_id: r.id,
-                          reply,
-                        }),
+                    insert("imaging_replies", {
+                      clinic_id: center.clinic_id,
+                      review_id: r.id,
+                      reply,
+                    }),
                   "Response saved",
                 );
               }}
@@ -420,10 +548,11 @@ export function ReviewsPage() {
                 name="reply"
                 required
                 defaultValue={previous?.reply}
+                readOnly={!!previous}
                 placeholder="Write a response without patient details"
                 aria-label="Review response"
               />
-              <button className="btn btn-soft self-end" disabled={busy}>
+              <button className="btn btn-soft self-end" disabled={busy || !!previous}>
                 Save response
               </button>
             </form>
@@ -437,16 +566,16 @@ export function ReviewsPage() {
 export function ProfilePage() {
   const { center, locations, run, busy } = usePortal();
   const fields = {
-    practitioner_name: "Centre name",
+    practitioner_name: "Center name",
     phone: "Phone",
     email: "Email",
     address: "Address",
-    description: "About the centre",
+    description: "About the center",
   };
   return (
     <>
       <PageHeader
-        title="Centre profile"
+        title="Center profile"
         subtitle="These details are shared with your Health Provida clinic listing."
       />
       <div className="dashboard-grid">
@@ -455,7 +584,15 @@ export function ProfilePage() {
           onSubmit={(e) => {
             e.preventDefault();
             const values = Object.fromEntries(new FormData(e.currentTarget));
-            void run(() => save("clinics", "id", center.clinic_id, values), "Centre profile saved");
+            void run(
+              () =>
+                invoke("imaging-tools", {
+                  action: "profile",
+                  center: center.clinic_id,
+                  changes: values,
+                }),
+              "Changes submitted for verification",
+            );
           }}
         >
           {Object.entries(fields).map(([key, label]) => (
@@ -469,7 +606,7 @@ export function ProfilePage() {
                 />
               ) : (
                 <input
-                  required={key !== "email"}
+                  required
                   type={key === "email" ? "email" : "text"}
                   name={key}
                   className="field"
@@ -479,7 +616,7 @@ export function ProfilePage() {
             </label>
           ))}
           <button className="btn btn-primary" disabled={busy}>
-            Save profile
+            Submit changes for review
           </button>
         </form>
         <section className="card card-pad">
@@ -487,6 +624,7 @@ export function ProfilePage() {
             title="Service locations"
             meta="Locations come from your imaging catalogue."
           />
+          <OwnerTools view="poster" />
           {locations.map((l) => (
             <div className="task-row" key={l}>
               {l}
@@ -504,10 +642,41 @@ export function VerificationPage() {
     <>
       <PageHeader
         title="Verification"
-        subtitle="Check your clinic status and submit supporting documents."
+        subtitle="Review your imaging center’s listing and private documents."
       >
-        <Badge>{center.clinics.verification}</Badge>
+        <Badge>{center.lifecycle ?? center.clinics.verification}</Badge>
       </PageHeader>
+      <section className="card card-pad mb-4">
+        <SectionHead
+          title="Directory verification"
+          meta="Only centers with a current approval can accept new bookings."
+        />
+        {center.lifecycle === "Verified" &&
+        center.expires_at &&
+        Date.parse(center.expires_at) > Date.now() ? (
+          <>
+            <p>
+              {center.regulator} · {center.licence}
+            </p>
+            <p>
+              Verified{" "}
+              {center.verified_at ? new Date(center.verified_at).toLocaleDateString("en-NG") : "—"}{" "}
+              · Expires{" "}
+              {new Date(center.expires_at).toLocaleDateString("en-NG", {
+                timeZone: "Africa/Lagos",
+              })}
+            </p>
+            <p className="mt-3">
+              Welcome to Health Provida. Confirm your service prices, opening hours and team
+              assignments. Print the QR poster from your profile to share your booking page.
+            </p>
+          </>
+        ) : (
+          <p className="warning-banner">
+            Listing hidden until verification is complete. Submit any requested evidence below.
+          </p>
+        )}
+      </section>
       {center.clinics.verification_note && (
         <div className="info-banner">{center.clinics.verification_note}</div>
       )}
@@ -575,7 +744,7 @@ export function VerificationPage() {
 }
 
 export function TeamPage() {
-  const { center, staff, email, run, busy } = usePortal();
+  const { center, staff, email, run, busy, locations } = usePortal();
   return (
     <>
       <PageHeader
@@ -637,7 +806,26 @@ export function TeamPage() {
           {staff.map((s) => (
             <tr key={s.id}>
               <td>{s.name}</td>
-              <td>{s.role}</td>
+              <td>
+                {s.role}
+                <select
+                  className="field"
+                  aria-label={"Location for " + s.name}
+                  value={s.location ?? ""}
+                  onChange={(e) => {
+                    const location = e.target.value;
+                    void run(
+                      () => save("imaging_staff", "id", s.id, { location: location || null }),
+                      "Location saved",
+                    );
+                  }}
+                >
+                  <option value="">No location access</option>
+                  {locations.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+              </td>
               <td>
                 <Badge>{s.active ? "Active" : "Inactive"}</Badge>
               </td>
@@ -774,6 +962,7 @@ export function SupportPage() {
             <select name="category" className="select-field">
               {[
                 "Booking issue",
+                "Profile correction",
                 "Imaging order",
                 "Payment issue",
                 "Safety concern",

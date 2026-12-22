@@ -1,22 +1,13 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Download, ScanLine } from "lucide-react";
+import ScanActions from "./ScanActions";
+import { ScanLine } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import {
-  downloadReport,
-  money,
-  patientScans,
-  scanDate,
-  time,
-} from "@/utils/imaging";
+import { downloadReport, money, patientScans, scanDate, time } from "@/utils/imaging";
 import { payForImaging, verifyPayment } from "@/utils/paystack";
 
-export default function PatientScans({
-  reportsOnly = false,
-}: {
-  reportsOnly?: boolean;
-}) {
+export default function PatientScans({ reportsOnly = false }: { reportsOnly?: boolean }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -26,7 +17,7 @@ export default function PatientScans({
     queryFn: patientScans,
     enabled: !!user,
     gcTime: 0,
-    refetchInterval: 30000,
+    refetchInterval: 9000,
   });
 
   async function run(action: () => Promise<unknown>) {
@@ -37,14 +28,19 @@ export default function PatientScans({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
     } finally {
-      await client.invalidateQueries({ queryKey: ["patient-scans", user?.id] });
+      await Promise.all(
+        [["patient-scans", user?.id], ["scan-times"], ["scan-services"]].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      );
       setBusy(false);
     }
   }
 
-  const records = (scans.data ?? []).filter(
-    (scan) => !reportsOnly || scan.result_path,
-  );
+  const params = new URLSearchParams(window.location.search);
+  const shared = params.get("share"),
+    order = params.get("order");
+  const records = (scans.data ?? []).filter((scan) => !reportsOnly || scan.report_id);
   return (
     <section
       aria-label="My scans"
@@ -52,8 +48,7 @@ export default function PatientScans({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
-          <ScanLine className="text-teal-700" />{" "}
-          {reportsOnly ? "Imaging results" : "My scans"}
+          <ScanLine className="text-teal-700" /> {reportsOnly ? "Imaging results" : "My scans"}
         </h2>
         <Link
           className="text-sm font-semibold text-blue-700 hover:underline"
@@ -62,6 +57,14 @@ export default function PatientScans({
           {reportsOnly ? "Track my scans" : "Find a scan"}
         </Link>
       </div>
+      {shared && order && (
+        <button
+          disabled={busy}
+          onClick={() => run(() => downloadReport(order, "shared", undefined, shared))}
+        >
+          Download shared report
+        </button>
+      )}
       {scans.isLoading && <p role="status">Loading scans…</p>}
       {scans.isError && (
         <p role="alert">
@@ -93,8 +96,8 @@ export default function PatientScans({
               {scan.service} · {scan.center_name}
             </h3>
             <p>
-              {scanDate(scan.starts_at)} at {time(scan.starts_at)} WAT ·{" "}
-              {scan.location}, {scan.address}
+              {scanDate(scan.starts_at)} at {time(scan.starts_at)} WAT · {scan.location},{" "}
+              {scan.address}
             </p>
             {scan.state === "completed" ? (
               <>
@@ -102,52 +105,44 @@ export default function PatientScans({
                   {scan.booking_status} ·{" "}
                   {scan.order_status === "Result ready"
                     ? "Report under review"
-                    : scan.order_status}{" "}
+                    : scan.order_status === "New"
+                      ? "Placed"
+                      : scan.order_status}{" "}
                   · {scan.payment} {money(scan.price)}
                 </p>
                 {!reportsOnly && (
                   <p>
-                    Booking code{" "}
-                    <strong className="tracking-wider text-gray-900">
-                      {scan.code}
-                    </strong>{" "}
-                    · Result turnaround {scan.turnaround}
+                    {["Confirmed", "Rescheduled"].includes(scan.booking_status ?? "") && (
+                      <>
+                        Booking code{" "}
+                        <strong className="tracking-wider text-gray-900">{scan.code}</strong> ·{" "}
+                      </>
+                    )}
+                    Result turnaround {scan.turnaround}
                   </p>
                 )}
               </>
             ) : scan.state === "review" ? (
               <p className="text-amber-800">
-                Payment under review. Contact support with this reference before
-                paying again.
+                Payment under review. Contact support with this reference before paying again.
               </p>
             ) : (
               <p>
-                Payment pending · {money(scan.price)} · Held until{" "}
-                {time(scan.expires_at)} WAT
+                Payment pending · {money(scan.price)} · Held until {time(scan.expires_at)} WAT
               </p>
             )}
-            {!reportsOnly && (
-              <p className="break-all text-xs">Reference {scan.reference}</p>
-            )}
+            {!reportsOnly && <p className="break-all text-xs">Reference {scan.reference}</p>}
           </div>
           {scan.state === "pending" && (
             <div className="flex flex-wrap gap-3 font-semibold text-blue-700">
-              <button
-                disabled={busy}
-                onClick={() => run(() => verifyPayment(scan.reference))}
-              >
+              <button disabled={busy} onClick={() => run(() => verifyPayment(scan.reference))}>
                 Check payment
               </button>
               <button
                 disabled={busy}
                 onClick={() =>
                   run(() =>
-                    payForImaging(
-                      scan.service_id,
-                      scan.starts_at,
-                      scan.patient,
-                      scan.price,
-                    ),
+                    payForImaging(scan.service_id, scan.starts_at, scan.patient, scan.price),
                   )
                 }
               >
@@ -155,16 +150,8 @@ export default function PatientScans({
               </button>
             </div>
           )}
-          {scan.result_path && (
-            <button
-              disabled={busy}
-              className="flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-60"
-              onClick={() =>
-                run(() => downloadReport(scan.result_path!, scan.code!))
-              }
-            >
-              <Download size={16} /> Download report
-            </button>
+          {scan.state === "completed" && (
+            <ScanActions scan={scan} run={run} busy={busy} reportsOnly={reportsOnly} />
           )}
         </article>
       ))}

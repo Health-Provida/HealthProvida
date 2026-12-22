@@ -5,6 +5,7 @@ set local app.uid='00000000-0000-0000-0000-000000000001';
 insert into imaging_tickets(clinic_id,category,subject,description) values(1,'Other','Test','Help');
 select imaging_add_staff(1,'3@example.invalid','Front Desk');
 select imaging_add_staff(1,'4@example.invalid','Imaging Staff');
+update imaging_staff set location='Main';
 insert into imaging_services(clinic_id,name,category,location,price,duration,turnaround)
  values(1,'Test service','MRI','Main',100,30,'One day');
 do $$
@@ -19,8 +20,9 @@ begin
   begin
     perform imaging_book(1,svc,'Conflict',slot+interval '10 minutes');
     assert false;
-  exception when raise_exception then assert sqlerrm='That scan slot is already booked'; end;
-  perform imaging_book(1,null,null,slot+interval '1 hour',booking);
+  exception when raise_exception then assert sqlerrm='That scan slot is unavailable'; end;
+  perform imaging_book(1,null,null,slot+interval '1 hour',booking,'New time');
+  perform imaging_assign((select id from imaging_orders),(select id from imaging_staff where role='Imaging Staff'));
   begin
     perform imaging_attendance(booking,'Attended');
     assert false;
@@ -70,10 +72,10 @@ begin
     perform imaging_advance(k,'Result ready',report);
     assert false;
   exception when raise_exception then assert sqlerrm='Upload the report for this order first'; end;
-  insert into storage.objects values('imaging-results',report,auth.uid()::text);
-  perform imaging_advance(k,'Result ready',report);
-  perform imaging_advance(k,'Completed');
-  assert exists(select from storage.objects where name=report);
+  begin
+    insert into storage.objects values('imaging-results',report,auth.uid()::text);
+    assert false;
+  exception when insufficient_privilege then null; end;
 end $$;
 set local app.uid='00000000-0000-0000-0000-000000000003';
 do $$ begin assert not exists(select from storage.objects); end $$;

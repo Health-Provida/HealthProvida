@@ -2,13 +2,14 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 const portals = {
-  "imaging-center":"imaging-center-portal",
+  "imaging-center": "imaging-center-portal",
   admin: "super-admin-portal",
   lab: "lab-portal",
   provider: "provider-portal",
   hmo: "hmo-portal",
 };
 const types = {
+  ".webmanifest": "application/manifest+json",
   ".html": "text/html",
   ".js": "text/javascript",
   ".css": "text/css",
@@ -20,9 +21,7 @@ const types = {
 http
   .createServer(async (req, res) => {
     try {
-      const segments = decodeURIComponent(
-        new URL(req.url, "http://localhost").pathname,
-      )
+      const segments = decodeURIComponent(new URL(req.url, "http://localhost").pathname)
         .split("/")
         .filter(Boolean);
       const portal = Object.hasOwn(portals, segments[0])
@@ -38,8 +37,7 @@ http
       const bytes = await readFile(target);
       res
         .writeHead(200, {
-          "Content-Type":
-            types[path.extname(target)] || "application/octet-stream",
+          "Content-Type": types[path.extname(target)] || "application/octet-stream",
         })
         .end(bytes);
     } catch {

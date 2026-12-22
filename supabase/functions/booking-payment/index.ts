@@ -1,4 +1,12 @@
-import { cors, db, env, json, paystack, settle, PaymentProviderError } from "../_shared/services.ts";
+import {
+  cors,
+  db,
+  env,
+  json,
+  paystack,
+  settle,
+  PaymentProviderError,
+} from "../_shared/services.ts";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -37,27 +45,12 @@ Deno.serve(async (req) => {
           appointmentId: c.appointment_id,
           amount: c.amount_kobo / 100,
         });
-      const tx = await paystack(
-        "/transaction/verify/" + encodeURIComponent(body.reference),
-      );
-      if (
-        tx.reference !== body.reference ||
-        !["success", "failed"].includes(tx.status)
-      )
+      const tx = await paystack("/transaction/verify/" + encodeURIComponent(body.reference));
+      if (tx.reference !== body.reference || !["success", "failed"].includes(tx.status))
         return json({ state: "pending" });
-      return json(
-        await settle(
-          tx.reference,
-          tx.amount,
-          tx.currency,
-          tx.status === "success",
-        ),
-      );
+      return json(await settle(tx.reference, tx.amount, tx.currency, tx.status === "success"));
     }
-    if (
-      !Number.isSafeInteger(Math.round(body.expectedAmount * 100)) ||
-      !(body.expectedAmount > 0)
-    )
+    if (!Number.isSafeInteger(Math.round(body.expectedAmount * 100)) || !(body.expectedAmount > 0))
       return json({ error: "Invalid booking quote" }, 400);
     const { data: c, error: holdError } = await client
       .rpc(
@@ -67,6 +60,7 @@ Deno.serve(async (req) => {
               patient_key: user.id,
               patient_name: body.patientName,
               service_key: body.serviceId,
+              attribution: body.source ?? "directory",
               slot: body.startsAt,
               expected_kobo: Math.round(body.expectedAmount * 100),
             }
@@ -84,6 +78,7 @@ Deno.serve(async (req) => {
         amount_kobo: number;
         reference: string;
         access_code: string | null;
+        expires_at: string;
       }>();
     if (holdError)
       return json(
@@ -111,11 +106,26 @@ Deno.serve(async (req) => {
         .eq("reference", c.reference);
       if (error) throw error;
     }
-    return json({ accessCode, reference: c.reference });
+    return json({
+      accessCode,
+      reference: c.reference,
+      expiresAt: c.expires_at,
+      total: c.amount_kobo / 100,
+    });
   } catch (error) {
     if (test && error instanceof PaymentProviderError)
-      return json({ error: "Paystack test checkout failed", status: error.status, code: error.code }, 502);
-    if (test) return json({error: "Test checkout failed", stage: error instanceof TypeError ? "transport" : "server"}, 502);
+      return json(
+        { error: "Paystack test checkout failed", status: error.status, code: error.code },
+        502,
+      );
+    if (test)
+      return json(
+        {
+          error: "Test checkout failed",
+          stage: error instanceof TypeError ? "transport" : "server",
+        },
+        502,
+      );
     return json(
       {
         error:

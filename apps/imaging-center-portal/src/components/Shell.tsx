@@ -51,7 +51,7 @@ const pages: Record<Section, ReactElement> = {
   "Payments & Payouts": <PaymentsPage />,
   Performance: <PerformancePage />,
   Reviews: <ReviewsPage />,
-  "Centre Profile": <ProfilePage />,
+  "Center Profile": <ProfilePage />,
   Verification: <VerificationPage />,
   "Team & Staff": <TeamPage />,
   Settings: <SettingsPage />,
@@ -79,7 +79,7 @@ const sections: { label: string; items: { name: Section; icon: typeof LayoutDash
   {
     label: "ORGANISATION",
     items: [
-      { name: "Centre Profile", icon: HeartPulse },
+      { name: "Center Profile", icon: HeartPulse },
       { name: "Verification", icon: ShieldCheck },
       { name: "Team & Staff", icon: Users },
       { name: "Settings", icon: Settings },
@@ -126,6 +126,7 @@ export default function Shell({ data, center, centers, select, email, signOut }:
     pending.current = true;
     setBusy(true);
     try {
+      if (!navigator.onLine) throw new Error("You’re offline. Reconnect and retry.");
       await fn();
       await cache.invalidateQueries();
       if (success) {
@@ -173,6 +174,8 @@ export default function Shell({ data, center, centers, select, email, signOut }:
               booking_id: id,
               next_status: status,
               reason: reason ?? null,
+              center_id: center.clinic_id,
+              pass_code: data.appointments.find((a) => a.id === id)?.code,
             }),
           ),
         "Appointment updated",
@@ -206,7 +209,7 @@ export default function Shell({ data, center, centers, select, email, signOut }:
             <strong>{center.clinics.practitioner_name}</strong>
             {centers.length > 1 ? (
               <select
-                aria-label="Choose imaging centre"
+                aria-label="Choose imaging center"
                 className="max-w-full"
                 value={center.clinic_id}
                 onChange={(e) => select(Number(e.target.value))}
@@ -218,7 +221,7 @@ export default function Shell({ data, center, centers, select, email, signOut }:
                 ))}
               </select>
             ) : (
-              <small>Imaging Centre Portal</small>
+              <small>Imaging Center Portal</small>
             )}
           </div>
         </div>

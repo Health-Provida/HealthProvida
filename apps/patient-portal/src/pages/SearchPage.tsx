@@ -1,3 +1,4 @@
+import DiagnosticTag,{imagingCenter} from "@/components/DiagnosticTag";
 import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Helmet } from 'react-helmet';
@@ -68,7 +69,7 @@ function SearchResultCard({ clinic }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.3 }}
-      onClick={() => window.open(getClinicUrl(clinic), '_blank')}
+      onClick={() => window.open(imagingCenter(clinic)?"/imaging?center="+clinic.id:getClinicUrl(clinic), '_blank')}
       className="bg-white rounded-lg shadow-md hover:shadow-xl transition-all duration-300 p-4 sm:p-6 cursor-pointer"
     >
       <div className="flex flex-col md:flex-row gap-4 sm:gap-6">
@@ -89,7 +90,7 @@ function SearchResultCard({ clinic }) {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-1 truncate">{clinic.practitioner_name}</h3>
-              <p className="text-sm sm:text-base text-blue-600 font-medium truncate">{clinic.practice_type}</p>
+              <p className="text-sm sm:text-base text-blue-600 font-medium truncate"><DiagnosticTag clinic={clinic}/></p>
             </div>
             <button
               onClick={(e) => {
@@ -158,20 +159,20 @@ function SearchResultCard({ clinic }) {
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                window.open(getClinicUrl(clinic), '_blank');
+                window.open(imagingCenter(clinic)?"/imaging?center="+clinic.id:getClinicUrl(clinic), '_blank');
               }}
               className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-green-600 hover:from-blue-700 hover:to-green-700 text-white py-2 px-4 rounded-lg font-medium transition flex justify-center items-center"
             >
               Book Appointment
             </button>
-            <a
+            {!imagingCenter(clinic)&&<a
               href={`tel:${clinic.phone}`}
               onClick={(e) => e.stopPropagation()}
               className="w-full sm:w-auto border-2 border-gray-300 text-gray-700 py-2 px-4 rounded-lg font-medium hover:bg-gray-50 transition flex items-center justify-center gap-2"
             >
               <Phone className="w-4 h-4" />
               Call Now
-            </a>
+            </a>}
           </div>
         </div>
       </div>
@@ -404,7 +405,7 @@ export default function SearchPage() {
 
               {/* Right: result count + sort + mobile filter btn */}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-shrink-0">
-                <Link className="text-sm font-semibold text-blue-700 hover:underline" to={"/imaging?q=" + encodeURIComponent(searchInput)}>Find imaging centres</Link>
+                <Link className="text-sm font-semibold text-blue-700 hover:underline" to={"/imaging?q=" + encodeURIComponent(searchInput)}>Find imaging centers</Link>
                 {/* Result count */}
                 <span role="status" data-testid="result-count" className="text-xs sm:text-sm text-gray-500">
                   {loading ? (

@@ -1,3 +1,4 @@
+import {portalUrl} from "@/utils/portalUrl";
 import ResponsiveImage from "@/components/ResponsiveImage";
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -449,6 +450,11 @@ export default function JoinProviderPage({ onSubmitted }: { onSubmitted: () => v
               {/* ═══ Step 1: Basic Info ═══════════════════════════════ */}
               {currentStep === 1 && (
                 <div className="space-y-6">
+                  <nav aria-label="Provider type" className="grid grid-cols-3 gap-3 text-center font-semibold">
+                    <span aria-current="page" className="rounded-lg bg-slate-100 p-3">Facility</span>
+                    <a href={portalUrl("lab")+"/"} className="rounded-lg bg-green-50 text-green-800 p-3">Lab</a>
+                    <a href={portalUrl("imaging-center")+"/"} className="rounded-lg bg-emerald-100 text-emerald-900 p-3">Imaging</a>
+                  </nav>
                   {/* Card: Facility Details */}
                   <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8">
                     <p className="text-gray-500 mb-6">

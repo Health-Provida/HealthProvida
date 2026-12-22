@@ -394,3 +394,58 @@ button:disabled {opacity:.55;cursor:not-allowed}
 .imaging-public section{scroll-margin-top:80px}
 .imaging-public summary::-webkit-details-marker{display:none}
 .imaging-public .material-symbols-outlined{display:inline-block;width:1em;height:1em;line-height:1;overflow:hidden;vertical-align:middle}
+
+/* Imaging center workspace and accessible form controls */
+:root {
+  --brand-green:#064e3b; --brand-green-dark:#065f46; --brand-green-light:#ecfdf5;
+  --surface-soft:#f0f7f3; --primary:#064e3b; --primary-foreground:#fff;
+  --foreground:#10251d; --background:#f8faf9; --sidebar:#fff;
+  --card:#fff; --border:#dce5df; --input:#bfc9c3; --muted-foreground:#4b5c55;
+  --ring:#047857; --status-red:#dc2626; --status-amber:#92400e;
+}
+body {font-family:"Instrument Sans",sans-serif}
+.page-body {max-width:1248px}
+.page-title {font:700 36px/44px "Wix Madefor Display",sans-serif;letter-spacing:-.5px}
+main.grid .page-title {font-size:28px;line-height:34px}
+.card {border-radius:16px;box-shadow:none;min-width:0;overflow-wrap:anywhere}
+.card-pad {padding:24px}
+.card h2,.dialog-head h2 {font:600 20px/28px "Wix Madefor Display",sans-serif;color:#10251d}
+.nav-item,.data-table td,.task-title,.field,.select-field,.dialog-body,.form-field,.text-link,.card-pad p {font-size:14px;line-height:20px}
+.btn {min-height:42px;font-size:15px;font-weight:600;transition:background-color 150ms ease-out,border-color 150ms ease-out}
+.field,.select-field {min-width:0;max-width:100%;min-height:42px}
+.table-secondary,.task-copy,.status-badge {font-size:12px;line-height:18px}
+.pin,.nav-section-label,.data-table th,.registration li span {font:600 12px/16px "Red Hat Mono",monospace;letter-spacing:.75px}
+.pin {font-size:20px;letter-spacing:6px}
+:where(button,input,textarea,select,a,summary):focus-visible {outline:2px solid #047857;outline-offset:3px}
+@media(max-width:760px){
+ .page-body{padding:24px 20px 40px}
+ .page-title{font-size:28px;line-height:34px;letter-spacing:-.25px}
+ .card-pad{padding:16px}
+ .field,.select-field{font-size:16px}
+ .dashboard-grid,.simple-grid,.metrics-grid{grid-template-columns:minmax(0,1fr)}
+ .dashboard-grid>*,.form-grid>*,.task-row>*{min-width:0}
+ .toolbar-row,.task-row,.tabs-row{flex-wrap:wrap}
+ .portal-main,.topbar,.page-heading{max-width:100%}
+}
+.period-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px}
+.period-metrics>div{display:grid;gap:6px;padding:16px;border-radius:12px;background:#f0f7f3;color:#4b5c55;font-size:14px}
+.period-metrics strong{font:600 24px/32px "Wix Madefor Display",sans-serif;color:#064e3b;letter-spacing:-.25px}
+.slot-picker {min-width:0; padding:16px; border-radius:12px; background:#f0f7f3; border:1px solid #dce5df}
+.slot-picker h3,.slot-picker summary {font:600 16px/24px "Instrument Sans",sans-serif; color:#064e3b}
+.slot-picker summary {cursor:pointer}
+.slot-picker[open] summary {margin-bottom:12px}
+.slot-picker p {font:400 14px/20px "Instrument Sans",sans-serif; color:#4e5d57}
+.slot-options {display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;max-height:188px;overflow:auto;padding:4px;margin:8px -4px}
+.slot-options button {font:600 13px/18px "Red Hat Mono",monospace;min-height:40px; border:1px solid #bfc9c3;border-radius:8px;background:#fff;color:#064e3b;transition:background-color 150ms ease-out}
+.slot-options button:hover {background:#ecfdf5;border-color:#047857}
+.slot-options button[aria-pressed=true] {background:#064e3b;color:#fff;border-color:#064e3b}
+@media print {
+ body:has(.poster) * {visibility:hidden}
+ body:has(.poster) .poster,body:has(.poster) .poster * {visibility:visible}
+ .poster {position:absolute;inset:0;text-align:center}
+ .poster svg {margin:3rem auto}
+ .poster button {display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

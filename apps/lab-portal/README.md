@@ -2,7 +2,7 @@
 
 HEALTH PROVIDA — DIAGNOSTIC LAB PARTNER PORTAL
 
-Lovable Build Prompt — Frontend-Only Interactive Prototype
+Design brief — Frontend-Only Interactive Prototype
 
 Build a polished, modern, responsive Diagnostic Laboratory Partner Portal for Health Provida, a Nigerian healthcare technology platform connecting patients, hospitals, HMOs and diagnostic laboratories.
 
@@ -50,7 +50,7 @@ Prioritize:
 
 UI/UX quality > backend functionality > technical complexity.
 
-Because this is being built using a limited Lovable free account, avoid unnecessary architecture, dependencies and infrastructure.
+Avoid unnecessary architecture, dependencies and infrastructure.
 
 1. HEALTH PROVIDA BRAND IDENTITY
 
@@ -1280,7 +1280,7 @@ All of this should work using local frontend state only.
 
 No backend is required.
 
-31. LOVABLE CREDIT OPTIMIZATION
+31. IMPLEMENTATION EFFICIENCY
 
 This requirement is critical.
 
@@ -1342,25 +1342,6 @@ Health Provida + Diagnostic Laboratory + Today's Operational Activity
 
 The final result should look polished enough to present directly to product stakeholders.
 
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://laboratory-healthprovida.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a8d3b89b-9122-4716-8466-5e6d44a85364).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+Run `pnpm install` and `pnpm dev:lab` from the workspace root. Use the shared Supabase project, migrations in `supabase/migrations` and Edge Functions in `supabase/functions`. Keep privileged keys in Supabase secrets.

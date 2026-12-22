@@ -17,6 +17,16 @@ export function nextOrderStatus(status: OrderStatus): OrderStatus | null {
   return transitions[status] ?? null;
 }
 
+export function needsPriceCheck(
+  service: { confirmed: boolean; price_checked_at?: string },
+  now = Date.now(),
+) {
+  return (
+    !service.confirmed ||
+    (!!service.price_checked_at && now - Date.parse(service.price_checked_at) >= 90 * 86400000)
+  );
+}
+
 export function isPdfResult(file: Pick<File, "name" | "type">) {
   return (
     file.name.toLowerCase().endsWith(".pdf") &&
@@ -26,4 +36,16 @@ export function isPdfResult(file: Pick<File, "name" | "type">) {
 
 export function canPerformScan(status?: AppointmentStatus) {
   return status === "Checked in" || status === "Attended";
+}
+
+// A plan on file does not imply the insurer has accepted this scan.
+export function fundingLabel(booking?: { payment: string; eligibility?: string; hmo: string }) {
+  if (!booking) return "Unlinked";
+  const payment = booking.payment?.trim() || "Unconfirmed";
+  const payer = /^company\b/i.test(payment) ? "Company" : /^hmo\b/i.test(payment) ? "HMO" : "";
+  if (!payer) return payment === "Paid" ? "Direct payment" : payment;
+  if (booking.eligibility?.trim().toLowerCase() !== "approved") return payer + " · Unconfirmed";
+  return payer === "HMO" && booking.hmo && booking.hmo !== "—"
+    ? "Approved HMO · " + booking.hmo
+    : "Approved " + payer;
 }

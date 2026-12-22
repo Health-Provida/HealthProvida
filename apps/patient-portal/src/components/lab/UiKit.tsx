@@ -1,7 +1,6 @@
 /**
  * Lab UI Kit — reusable layout components for the lab portal pages.
  * PageHeader, Surface, KpiCard, Timeline, EmptyState.
- * Converted from Lovable TSX to JSX with Tailwind v3 classes.
  */
 import React from 'react';
 import { Link } from 'react-router-dom';

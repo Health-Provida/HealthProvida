@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   canPerformScan,
+  fundingLabel,
   canRecordAttendance,
   isPdfResult,
   nextOrderStatus,
+  needsPriceCheck,
 } from "@/lib/portal-rules";
 
 describe("imaging portal operational rules", () => {
@@ -31,8 +33,27 @@ describe("imaging portal operational rules", () => {
     expect(nextOrderStatus("Accepted")).toBe("Scan performed");
     expect(nextOrderStatus("Scan performed")).toBe("Processing");
     expect(nextOrderStatus("Processing")).toBe("Result ready");
+    expect(nextOrderStatus("Result ready")).toBe("Completed");
+    expect(nextOrderStatus("Cancelled")).toBeNull();
     expect(nextOrderStatus("Completed")).toBeNull();
     expect(nextOrderStatus("Cancelled")).toBeNull();
+  });
+
+  it("flags confirmed prices at the 90-day boundary", () => {
+    const service = { confirmed: true, price_checked_at: "2026-01-01T00:00:00Z" };
+    const check = Date.parse(service.price_checked_at) + 90 * 86400000;
+    expect(needsPriceCheck(service, check - 1)).toBe(false);
+    expect(needsPriceCheck(service, check)).toBe(true);
+    expect(needsPriceCheck({ confirmed: false })).toBe(true);
+  });
+  it("keeps insurer and employer payments separate until eligibility is approved", () => {
+    const scan = { payment: "HMO", hmo: "Plan A", eligibility: "Unconfirmed" };
+    expect(fundingLabel(scan)).toBe("HMO · Unconfirmed");
+    expect(fundingLabel({ ...scan, payment: "Paid" })).toBe("Direct payment");
+    expect(fundingLabel({ ...scan, eligibility: "Approved" })).toBe("Approved HMO · Plan A");
+    expect(fundingLabel({ ...scan, payment: "Company", eligibility: "Approved" })).toBe(
+      "Approved Company",
+    );
   });
 
   it("accepts PDF result files only", () => {

@@ -1,6 +1,5 @@
 /**
  * Lab Dashboard — real-time KPI cards, recent orders, and activity feed.
- * Converted from Lovable TSX to JSX. Uses Supabase via React Query.
  */
 import React from 'react';
 import { Link } from 'react-router-dom';

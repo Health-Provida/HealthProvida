@@ -1,3 +1,5 @@
+import {supabase} from "@/utils/supabase";
+import {useQuery} from "@tanstack/react-query";
 import { portalUrl } from '@/utils/portalUrl';
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -16,7 +18,10 @@ const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isSearchPage = location.pathname === '/search';
-  const { isAuthenticated, profile, isAdmin, isProvider, adminRole, signOut } = useAuth();
+  const { user,isAuthenticated, profile, isAdmin, isProvider, adminRole, signOut } = useAuth();
+  const badge=useQuery({queryKey:["imaging-badge",user?.id],enabled:!!user&&!!supabase,refetchInterval:30000,gcTime:0,
+  queryFn:async()=>{const {data}=await supabase.rpc("imaging_badge");return data===true}});
+  const imagingLink=badge.data&&user?<a className="rounded-lg bg-emerald-100 text-emerald-900 px-3 py-2 text-sm font-semibold" href={portalUrl("imaging-center")+"/dashboard"}>Imaging Dashboard</a>:null;
   const { favoritesCount } = useFavorites();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -98,6 +103,7 @@ const Header = () => {
               About
             </NavLink>
             <NavLink to="/imaging" className="nav-link font-medium text-gray-700 hover:text-blue-600">Imaging</NavLink>
+              {imagingLink}
           </nav>
 
           <div className="flex items-center space-x-2 sm:space-x-4">
@@ -195,6 +201,7 @@ const Header = () => {
                     {/* Mobile navigation */}
                     <div className="md:hidden px-4 pt-4 pb-2 flex flex-col gap-1">
                       <NavLink to="/imaging" onClick={() => setIsMenuOpen(false)} className="px-3 py-2 text-sm font-medium text-gray-700">Imaging</NavLink>
+              {imagingLink}
                       <NavLink
                         to="/"
                         onClick={() => setIsMenuOpen(false)}

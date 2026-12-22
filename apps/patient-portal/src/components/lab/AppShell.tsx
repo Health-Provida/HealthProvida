@@ -1,6 +1,5 @@
 /**
  * Lab AppShell — sidebar navigation layout for the laboratory portal.
- * Converted from the Lovable-generated TSX to JSX for the main app.
  * Preserves the identical visual design.
  */
 import React, { useState } from 'react';

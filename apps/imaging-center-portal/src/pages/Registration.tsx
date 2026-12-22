@@ -3,9 +3,14 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Check, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { invoke } from "../lib/access";
 import { db, check } from "../lib/api";
 import {
   initial,
+  evidence,
+  agreements,
+  type Evidence,
+  type Requirements,
   validate,
   type Application,
 } from "../../../../supabase/functions/imaging-registration/model";
@@ -25,19 +30,18 @@ const hints = [
   "Check your application before submitting it to Health Provida. Each branch is reviewed separately.",
 ];
 type User = { id: string; email: string };
-async function applications(id: string) {
-  const data = await check(
-    db()
-      .from("provider_applications")
-      .select(
-        "id,practitioner_name,status,admin_notes,created_at,requested_changes,operating_hours",
-      )
-      .eq("applicant_id", id)
-      .eq("practitioner_type", "Diagnostic Center")
-      .order("created_at", { ascending: false }),
-  );
-  return (data ?? []).filter((row) => row.operating_hours?.[7]?.imaging?.version === 1);
-}
+type Entry = {
+  id: string;
+  status: string;
+  draft: Application;
+  step: number;
+  reason?: string;
+  flags?: string[];
+  updated_at: string;
+  clinic_id?: number;
+};
+const registration = <T,>(action: string, body = {}) =>
+  invoke<T>("imaging-registration", { action, ...body });
 async function upload(id: string, file: File) {
   const ext = (
     { "application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg" } as Record<string, string>
@@ -48,47 +52,63 @@ async function upload(id: string, file: File) {
   await check(db().storage.from("registration-documents").upload(path, file));
   return path;
 }
-function restore(user: User) {
-  try {
-    const draft = JSON.parse(localStorage.getItem("imaging:v1:" + user.id) || "null");
-    if (draft?.a?.branches?.length && draft.id)
-      return draft as { a: Application; id: string; step: number };
-  } catch {
-    /* Storage may be unavailable. */
-  }
-  return { a: initial(user.email), step: 0, id: crypto.randomUUID() };
+function unsigned(a: Application) {
+  return { ...a, authorized: false, consent: false, versions: { terms: "", fees: "", data: "" } };
 }
 export default function Registration({ user, signOut }: { user: User; signOut: () => void }) {
-  const [draft] = useState(() => restore(user));
-  const [a, set] = useState(draft.a);
-  const [requestId, setRequestId] = useState(draft.id);
-  const [step, setStep] = useState(draft.step);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [again, reapply] = useState(!!draft.a.name);
-  const cache = useQueryClient();
   const list = useQuery({
     queryKey: ["imaging-applications", user.id],
-    queryFn: () => applications(user.id),
+    queryFn: () => registration<{ entries: Entry[]; rules: Requirements }>("list"),
     refetchInterval: 30000,
   });
+  if (!list.data)
+    return (
+      <main className="registration p-8">
+        {list.isError ? (
+          <button onClick={() => list.refetch()}>Could not load applications. Retry</button>
+        ) : (
+          "Checking applications…"
+        )}{" "}
+        <button onClick={signOut}>Sign out</button>
+      </main>
+    );
+  return (
+    <ApplicationForm user={user} signOut={signOut} {...list.data} refresh={() => list.refetch()} />
+  );
+}
+function ApplicationForm({
+  user,
+  signOut,
+  entries,
+  rules,
+  refresh,
+}: {
+  user: User;
+  signOut: () => void;
+  entries: Entry[];
+  rules: Requirements;
+  refresh: () => Promise<unknown>;
+}) {
+  const draft = entries.find((r) => r.status === "Draft");
+  const [a, set] = useState(() => unsigned(draft?.draft ?? initial(user.email)));
+  const [requestId, setRequestId] = useState<string>(() => draft?.id ?? crypto.randomUUID());
+  const [step, setStep] = useState(draft?.step ?? 0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [again, reapply] = useState(!!draft);
+  const cache = useQueryClient();
   const patch = (v: Partial<Application>) => set((old) => ({ ...old, ...v }));
-  const key = "imaging:v1:" + user.id;
+
   const go = (n: number) => {
     setError("");
     setStep(n);
     window.scrollTo(0, 0);
   };
   function save() {
-    try {
-      localStorage.setItem(
-        key,
-        JSON.stringify({ id: requestId, a: { ...a, consent: false, authorized: false }, step }),
-      );
-      toast.success("Saved in this browser. Return with the same account to resume.");
-    } catch {
-      setError("This browser cannot save drafts. You can still submit.");
-    }
+    void run(async () => {
+      await registration("save", { id: requestId, application: unsigned(a), step });
+      toast.success("Progress saved. Sign in to resume on any device.");
+    });
   }
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -103,7 +123,7 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
   }
   async function submit() {
     for (let i = 0; i <= step; i++) {
-      const message = validate(a, i);
+      const message = validate(a, i, rules);
       if (message) {
         go(i);
         setError(message);
@@ -125,22 +145,19 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
             "Submission could not be confirmed. Your entries are still here. Retry to check or submit.",
         );
       }
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        /* already submitted */
-      }
       reapply(false);
       set(initial(user.email));
       setRequestId(crypto.randomUUID());
       go(0);
-      await list.refetch();
+      await refresh();
       toast.success("Application submitted");
     });
   }
-  const rows = list.data ?? [];
-  const pending = rows.some((r) => r.status === "pending");
-  const status = !!rows.length && (!again || pending);
+  const rows = entries.filter((r) => r.status !== "Draft");
+  const pending = rows.some((r) =>
+    ["Submitted", "Site visit scheduled", "Awaiting approval"].includes(r.status),
+  );
+  const status = !!rows.length && !again;
   const steps = { a, patch };
   return (
     <div className="registration">
@@ -153,7 +170,7 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
               alt="Health Provida"
             />
           </Link>
-          {!status && list.isSuccess && (
+          {!status && (
             <button disabled={busy} onClick={save}>
               <Bookmark size={17} /> Save progress
             </button>
@@ -164,60 +181,53 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
           </button>
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-8 md:py-12">
-        {list.isPending ? (
-          <p>Checking applications…</p>
-        ) : list.isError && !list.data ? (
-          <button onClick={() => list.refetch()}>Could not load applications. Retry</button>
-        ) : status ? (
+      <main className="mx-auto max-w-4xl px-5 py-8 md:py-12">
+        {status ? (
           <>
             <h1>Application status</h1>
             {rows.map((row) => {
-              const correction = row.requested_changes?.registration;
-              const approved = row.status === "approved";
+              const approved = row.status === "Verified";
               return (
                 <section key={row.id}>
-                  <h2>{row.practitioner_name}</h2>
+                  <h2>
+                    {row.draft.name} · {row.draft.branches[0].name}
+                  </h2>
                   <div className="flex gap-2 items-center font-semibold text-emerald-800">
                     {approved && <CheckCircle2 />}
-                    {approved
-                      ? "Approved"
-                      : correction
-                        ? "Action required"
-                        : row.status === "rejected"
-                          ? "Not approved"
-                          : "Application submitted · Pending verification"}
+                    {row.status === "Submitted"
+                      ? "Application submitted · Pending verification"
+                      : row.status}
                   </div>
                   <p>
-                    Submitted {new Date(row.created_at).toLocaleDateString("en-NG")} · Ref {row.id}
+                    Updated {new Date(row.updated_at).toLocaleDateString("en-NG")} · Ref {row.id}
                   </p>
-                  {row.admin_notes && <p>{String(row.admin_notes)}</p>}
-                  {correction && (
-                    <label>
-                      Registration document · {String(correction.reason)}
-                      <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        disabled={busy}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          void run(async () => {
-                            const path = await upload(user.id, file);
-                            await check(
-                              db().rpc("replace_application_file", {
-                                app_id: row.id,
-                                slot: "registration",
-                                request_id: correction.id,
-                                object_name: path,
-                              }),
-                            );
-                            await list.refetch();
-                            toast.success("Replacement submitted");
-                          });
-                        }}
-                      />
-                    </label>
+                  <p>{row.reason}</p>
+                  {row.flags?.length ? <p>Review {row.flags.join(", ")}</p> : null}
+                  {row.status === "More information needed" && (
+                    <button
+                      onClick={() => {
+                        set(unsigned(row.draft));
+                        setRequestId(row.id);
+                        go(0);
+                        reapply(true);
+                      }}
+                    >
+                      Correct flagged items
+                    </button>
+                  )}
+                  {["Rejected", "Delisted"].includes(row.status) && (
+                    <button
+                      type="button"
+                      className="action mt-4"
+                      onClick={() => {
+                        set(unsigned(row.draft));
+                        setRequestId(crypto.randomUUID());
+                        reapply(true);
+                        go(0);
+                      }}
+                    >
+                      Reapply with updated details
+                    </button>
                   )}
                   {approved && (
                     <Link
@@ -236,7 +246,7 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
             <div className="flex flex-wrap gap-5">
               <Link to="/">Return to homepage</Link>
               <a href="/contact">Contact support</a>
-              <button onClick={() => list.refetch()}>Refresh status</button>
+              <button onClick={() => refresh()}>Refresh status</button>
               {!pending && <button onClick={() => reapply(true)}>Start another application</button>}
             </div>
           </>
@@ -337,16 +347,17 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
                   ))}
                   <section className="space-y-4">
                     <h2>Verification documentation</h2>
-                    <p>Optional at submission. PDF, PNG or JPEG up to 5 MB each.</p>
-                    {(["registration", "identity"] as const).map((k) => (
+                    <p>
+                      Upload a PDF, PNG or JPEG up to 5 MB. Photos require approval before
+                      publication.
+                    </p>
+                    {(Object.keys(evidence) as Evidence[]).map((k) => (
                       <label key={k}>
-                        {k === "registration"
-                          ? "Facility registration document"
-                          : "Authorized representative identity document"}{" "}
+                        {evidence[k]} {rules.required.includes(k) ? "(required)" : "(optional)"}{" "}
                         {a[k] && "· Uploaded ✓"}
                         <input
                           type="file"
-                          accept=".pdf,.jpg,.jpeg,.png"
+                          accept={k === "photo" ? ".jpg,.jpeg,.png" : ".pdf,.jpg,.jpeg,.png"}
                           onChange={(e) => {
                             const file = e.target.files?.[0];
                             if (file)
@@ -358,6 +369,37 @@ export default function Registration({ user, signOut }: { user: User; signOut: (
                   </section>
                   <section className="space-y-4">
                     <h2>Declarations and consent</h2>
+                    {(Object.keys(agreements) as (keyof typeof agreements)[]).map((k) => (
+                      <label key={k}>
+                        <input
+                          type="checkbox"
+                          required
+                          checked={a.versions[k] === rules.versions[k]}
+                          onChange={(e) =>
+                            patch({
+                              versions: {
+                                ...a.versions,
+                                [k]: e.target.checked ? rules.versions[k] : "",
+                              },
+                            })
+                          }
+                        />{" "}
+                        I sign the{" "}
+                        <a
+                          target="_blank"
+                          rel="noreferrer"
+                          href={
+                            { terms: "/terms", fees: "/payment-terms", data: "/privacy" }[k] +
+                            "?agreement=" +
+                            k +
+                            "&version=" +
+                            encodeURIComponent(rules.versions[k])
+                          }
+                        >
+                          {agreements[k]} · {rules.versions[k]}
+                        </a>
+                      </label>
+                    ))}
                     <label>
                       <input
                         type="checkbox"

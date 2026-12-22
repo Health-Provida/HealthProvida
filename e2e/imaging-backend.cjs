@@ -22,11 +22,12 @@ function edgeModule(path, services, fetch, sdk) {
     crypto,
     TextEncoder,
     TextDecoder,
+    AbortSignal,
+    URL,
     require: (name) => (name.startsWith("npm:") ? sdk : services),
     Deno: {
       env: {
-        get: (key) =>
-          key === "SUPABASE_URL" ? "https://test.invalid" : "fixture",
+        get: (key) => (key === "SUPABASE_URL" ? "https://test.invalid" : "fixture"),
       },
       serve: (handler) => {
         exports.handler = handler;
@@ -69,17 +70,13 @@ module.exports = async function backend() {
       case "begin_imaging_checkout":
         return ok(
           (
-            await query(
-              0,
-              "select * from begin_imaging_checkout($1,$2,$3,$4,$5)",
-              [
-                body.patient_key,
-                body.patient_name,
-                body.service_key,
-                body.slot,
-                body.expected_kobo,
-              ],
-            )
+            await query(0, "select * from begin_imaging_checkout($1,$2,$3,$4,$5)", [
+              body.patient_key,
+              body.patient_name,
+              body.service_key,
+              body.slot,
+              body.expected_kobo,
+            ])
           )[0],
         );
       case "initialize":
@@ -90,29 +87,28 @@ module.exports = async function backend() {
         const params = new URL(url).searchParams;
         const ref = params.get("reference").slice(3);
         if (options.method === "PATCH") {
-          await query(
-            0,
-            "update imaging_checkouts set access_code=$1 where reference=$2",
-            [body.access_code, ref],
-          );
+          await query(0, "update imaging_checkouts set access_code=$1 where reference=$2", [
+            body.access_code,
+            ref,
+          ]);
           return new Response(null, { status: 204 });
         }
         return ok(
-          await query(
-            0,
-            "select * from imaging_checkouts where reference=$1 and patient_id=$2",
-            [ref, params.get("patient_id").slice(3)],
-          ),
+          await query(0, "select * from imaging_checkouts where reference=$1 and patient_id=$2", [
+            ref,
+            params.get("patient_id").slice(3),
+          ]),
         );
       }
       case "settle_imaging_checkout":
         return ok(
           (
-            await query(
-              0,
-              "select * from settle_imaging_checkout($1,$2,$3,$4)",
-              [body.ref, body.paid_amount, body.paid_currency, body.succeeded],
-            )
+            await query(0, "select * from settle_imaging_checkout($1,$2,$3,$4)", [
+              body.ref,
+              body.paid_amount,
+              body.paid_currency,
+              body.succeeded,
+            ])
           )[0],
         );
       default:
@@ -124,21 +120,24 @@ module.exports = async function backend() {
   // Use the in-memory transport for the SDK as well as Paystack.
   const sdk = Object.create(supabase);
   Object.defineProperty(sdk, "createClient", {
-    value: (url, key, opts) =>
-      supabase.createClient(url, key, { ...opts, global: { fetch } }),
+    value: (url, key, opts) => supabase.createClient(url, key, { ...opts, global: { fetch } }),
   });
   const services = edgeModule("_shared/services", null, fetch, sdk);
   const payment = edgeModule("booking-payment/index", services, fetch).handler;
   const webhook = edgeModule("paystack-webhook/index", services, fetch).handler;
 
   let report;
+  const verified = new Set();
+  let pin = false;
   async function route(r, n) {
     const request = r.request();
     const url = new URL(request.url());
     const table = url.pathname.split("/").pop();
     const reply = (json) => r.fulfill({ json });
     const body =
-      request.postData() && !url.pathname.includes("/storage/")
+      request.postData() &&
+      !url.pathname.includes("/storage/") &&
+      !request.headers()["content-type"]?.includes("multipart")
         ? request.postDataJSON()
         : {};
     if (url.pathname.includes("/auth/v1/"))
@@ -153,6 +152,60 @@ module.exports = async function backend() {
               user: user(n),
             },
       );
+    if (table === "imaging-access") {
+      if (body.action === "verify" && body.code === "123456") verified.add(n);
+      return reply({ ok: verified.has(n) });
+    }
+    if (table === "imaging-tools" && body.action === "summary")
+      return reply({
+        bank: [],
+        letters: [],
+        margins: [],
+        feedback: [],
+        promotions: [],
+        finance: [],
+        funnel: [],
+      });
+    if (table === "imaging_badge") return reply(n === 1);
+    if (table === "imaging-report") {
+      if (request.headers()["content-type"]?.includes("multipart")) {
+        if (n !== 1 || !verified.has(n)) return r.fulfill({ status: 403 });
+        const data = await new Request(request.url(), {
+          method: "POST",
+          headers: request.headers(),
+          body: request.postDataBuffer(),
+        }).formData();
+        const key = data.get("order"),
+          name = "1/" + key + "/test.pdf";
+        report = Buffer.from(await data.get("file").arrayBuffer());
+        await db.transaction(async (tx) => {
+          await tx.query("select set_config('app.uid',$1,true)", [id(n)]);
+          await tx.query("insert into storage.objects values('imaging-results',$1,null)", [name]);
+          await tx.query(
+            "insert into imaging_private.reports(order_id,version,path,uploader,iv,digest) values($1,1,$2,$3,'fixture','fixture')",
+            [key, name, id(n)],
+          );
+          await tx.query("select imaging_advance($1,'Result ready',$2)", [key, name]);
+        });
+        return reply({ ok: true });
+      }
+      const [row] = await query(n, "select * from my_imaging_scans() where report_id=$1", [
+        body.order,
+      ]);
+      if (!row) return r.fulfill({ status: 403 });
+      if (body.action === "send") {
+        pin = true;
+        return reply({ sent: true });
+      }
+      if (!pin || body.code !== "123456")
+        return r.fulfill({ status: 403, json: { error: "Code required" } });
+      pin = false;
+      return r.fulfill({
+        body: report,
+        contentType: "application/octet-stream",
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     if (table === "booking-payment") {
       const response = await payment(
         new Request(request.url(), {
@@ -166,31 +219,7 @@ module.exports = async function backend() {
         json: await response.json(),
       });
     }
-    if (url.pathname.includes("/storage/")) {
-      const name = url.pathname.split("/imaging-results/")[1];
-      if (request.method() === "POST") {
-        await query(
-          n,
-          "insert into storage.objects values('imaging-results',$1,auth.uid()::text)",
-          [name],
-        );
-        const form = await new Request(request.url(), {
-          method: "POST",
-          headers: request.headers(),
-          body: request.postDataBuffer(),
-        }).formData();
-        report = Buffer.from(await form.get("").arrayBuffer());
-        return reply({ Key: name });
-      }
-      const files = await query(
-        n,
-        "select name from storage.objects where name=$1",
-        [name],
-      );
-      return files.length
-        ? r.fulfill({ body: report, contentType: "application/pdf" })
-        : r.fulfill({ status: 403 });
-    }
+    if (url.pathname.includes("/storage/")) return r.fulfill({ status: 403 });
     switch (table) {
       case "profiles":
         return reply({ ...user(n), full_name: "Test Patient" });
@@ -198,11 +227,24 @@ module.exports = async function backend() {
         return reply(await query(n, "select * from imaging_directory()"));
       case "imaging_slots":
         return reply(
-          await query(n, "select * from imaging_slots($1,$2)", [
-            body.service_key,
+          await query(n, "select * from imaging_slots($1,$2)", [body.service_key, body.scan_day]),
+        );
+      case "imaging_change_slots":
+        return reply(
+          await query(n, "select * from imaging_change_slots($1,$2)", [
+            body.booking_id,
             body.scan_day,
           ]),
         );
+      case "change_my_imaging_scan":
+        await query(n, "select change_my_imaging_scan($1,$2,$3,$4,$5)", [
+          body.booking_id,
+          body.current_code,
+          body.reason,
+          body.decision,
+          body.new_slot,
+        ]);
+        return reply(null);
       case "my_imaging_scans":
         return reply(await query(n, "select * from my_imaging_scans()"));
       case "imaging_centers":
@@ -213,11 +255,7 @@ module.exports = async function backend() {
           })),
         );
       case "imaging_role":
-        return reply(
-          (
-            await query(n, "select imaging_role($1) as role", [body.center_id])
-          )[0].role,
-        );
+        return reply((await query(n, "select imaging_role($1) as role", [body.center_id]))[0].role);
       case "imaging_services":
         return reply(await query(n, "select * from imaging_services"));
       case "imaging_transactions":
@@ -231,10 +269,12 @@ module.exports = async function backend() {
           ),
         );
       case "imaging_attendance":
-        await query(n, "select imaging_attendance($1,$2,$3)", [
+        await query(n, "select imaging_attendance($1,$2,$3,$4,$5)", [
           body.booking_id,
           body.next_status,
           body.reason ?? null,
+          body.pass_code,
+          body.center_id,
         ]);
         return r.fulfill({ status: 204 });
       case "imaging_advance":
@@ -264,8 +304,7 @@ module.exports = async function backend() {
             <script>parent.postMessage({event:'loaded:checkout'},'*');parent.postMessage({event:'loaded:transaction'},'*')</script>`,
           });
         }
-        if (!/^\/(auth|rest|functions|storage)\/v1\//.test(url.pathname))
-          return r.abort();
+        if (!/^\/(auth|rest|functions|storage)\/v1\//.test(url.pathname)) return r.abort();
         return route(r, n);
       });
     },

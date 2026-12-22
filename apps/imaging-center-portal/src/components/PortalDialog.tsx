@@ -10,13 +10,16 @@ import {
   X,
 } from "lucide-react";
 
+import { SlotChoices, ReferralReview } from "./ScanScheduling";
+import { invoke } from "../lib/access";
+import { readPass } from "../lib/pass";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Workspace } from "@/lib/workspace";
 import type { DialogState } from "@/lib/navigation";
 
 import { canRecordAttendance, canPerformScan } from "@/lib/portal-rules";
-import { db, check, day, insert, save, upload, download } from "@/lib/api";
+import { db, check, insert, save, upload, download } from "@/lib/api";
 import { sameDay } from "@/lib/format";
 import { Badge, InfoPair } from "./shared";
 const titles: Record<string, string> = {
@@ -49,6 +52,7 @@ export default function PortalDialog({
     run,
     busy,
   } = workspace;
+  const [serviceId, setServiceId] = useState("");
   const [code, setCode] = useState("");
   const [matchedId, setMatchedId] = useState<string | null>(null);
   const matched = appointments.find(
@@ -64,6 +68,12 @@ export default function PortalDialog({
   const linkedBooking = order && appointments.find((a) => a.id === order.appointmentId);
   const waiting = order?.status === "Accepted" && !canPerformScan(linkedBooking?.status);
   const service = services.find((s) => s.id === state.id);
+  const permittedChanges =
+    appointment &&
+    Date.parse(appointment.date) - (appointment.policy?.cutoff_hours ?? 0) * 3600000 > Date.now() &&
+    !orders.some(
+      (o) => o.appointmentId === appointment.id && !["New", "Accepted"].includes(o.status),
+    );
   const onClose = () => onDialog(null);
   function handleCheckin() {
     const match = appointments.find(
@@ -93,7 +103,7 @@ export default function PortalDialog({
             <h2 id="dialog-title" className="text-[15px] font-bold">
               {title}
             </h2>
-            <p className="mt-1 text-[10px] text-muted-foreground">Health Provida Imaging Centre</p>
+            <p className="mt-1 text-[10px] text-muted-foreground">Health Provida Imaging Center</p>
           </div>
           <button className="icon-button" onClick={onClose} aria-label="Close dialog">
             <X size={15} />
@@ -104,6 +114,27 @@ export default function PortalDialog({
           {state.kind === "checkin" && (
             <>
               <div className="info-banner">Enter the patient's six-character booking code.</div>
+              <label className="form-field my-3">
+                Scan QR pass
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    setMatchedId(null);
+                    setCode("");
+                    if (file)
+                      void readPass(file, center.clinic_id)
+                        .then(setCode)
+                        .catch(() =>
+                          toast.error(
+                            "Pass unreadable or for a different center. Enter the code instead.",
+                          ),
+                        );
+                  }}
+                />
+              </label>
               <label className="form-field">
                 <span>Booking code</span>
                 <div className="flex gap-2">
@@ -122,7 +153,11 @@ export default function PortalDialog({
                 <button className="btn btn-secondary" onClick={onClose}>
                   Cancel
                 </button>
-                <button className="btn btn-primary" disabled={busy} onClick={handleCheckin}>
+                <button
+                  className="btn btn-primary"
+                  disabled={busy || !/^[A-Z0-9]{6}$/.test(code)}
+                  onClick={handleCheckin}
+                >
                   Look up booking
                 </button>
               </div>
@@ -210,7 +245,7 @@ export default function PortalDialog({
                       <button
                         className="btn btn-primary"
                         onClick={() => {
-                          onStatus(appointment.id, "Checked in");
+                          onDialog({ kind: "checkin" });
                         }}
                       >
                         <ClipboardCheck size={14} /> Check in
@@ -240,22 +275,23 @@ export default function PortalDialog({
                       </button>
                     </>
                   )}
-                  {["Confirmed", "Rescheduled", "Checked in"].includes(appointment.status) && (
-                    <>
-                      <button
-                        className="btn btn-secondary"
-                        onClick={() => onDialog({ kind: "reschedule", id: appointment.id })}
-                      >
-                        <CalendarPlus size={14} /> Reschedule
-                      </button>
-                      <button
-                        className="btn btn-danger"
-                        onClick={() => onDialog({ kind: "cancel", id: appointment.id })}
-                      >
-                        Cancel booking
-                      </button>
-                    </>
-                  )}
+                  {permittedChanges &&
+                    ["Confirmed", "Rescheduled"].includes(appointment.status) && (
+                      <>
+                        <button
+                          className="btn btn-secondary"
+                          onClick={() => onDialog({ kind: "reschedule", id: appointment.id })}
+                        >
+                          <CalendarPlus size={14} /> Reschedule
+                        </button>
+                        <button
+                          className="btn btn-danger"
+                          onClick={() => onDialog({ kind: "cancel", id: appointment.id })}
+                        >
+                          Cancel booking
+                        </button>
+                      </>
+                    )}
                 </div>
               )}
               <div className="mt-3 flex gap-2">
@@ -295,7 +331,53 @@ export default function PortalDialog({
                   value={order.resultUploaded ? "Uploaded" : "Not uploaded"}
                 />
               </div>
+              {order.status !== "Cancelled" && (
+                <ReferralReview
+                  key={order.id}
+                  booking={order.appointmentId}
+                  run={run}
+                  busy={busy}
+                  canConfirm={["New", "Accepted"].includes(order.status)}
+                />
+              )}
               <div className="mt-4">
+                {workspace.owner &&
+                  ["New", "Accepted", "Scan performed", "Processing"].includes(order.status) && (
+                    <label className="form-field mb-4">
+                      Assigned imaging staff
+                      <select
+                        className="field"
+                        value={
+                          workspace.staff.find((s) => s.user_id === order.assignedTo)?.id ?? ""
+                        }
+                        disabled={busy}
+                        onChange={(e) => {
+                          const staff_key = e.target.value;
+                          void run(
+                            () =>
+                              check(db().rpc("imaging_assign", { order_key: order.id, staff_key })),
+                            "Assignment saved",
+                          );
+                        }}
+                      >
+                        <option value="" disabled>
+                          Select staff at {order.location}
+                        </option>
+                        {workspace.staff
+                          .filter(
+                            (s) =>
+                              s.active &&
+                              s.role === "Imaging Staff" &&
+                              s.location === order.location,
+                          )
+                          .map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                 <span className="text-[10px] font-bold text-muted-foreground">ORDER TIMELINE</span>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {[
@@ -357,7 +439,26 @@ export default function PortalDialog({
                   <button
                     className="btn btn-secondary"
                     disabled={busy}
-                    onClick={() => run(() => download(order.resultPath!))}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Withdraw this report and revoke all shared links? A replacement PDF will be required.",
+                        )
+                      )
+                        void run(
+                          () => invoke("imaging-report", { action: "withdraw", order: order.id }),
+                          "Report withdrawn",
+                        );
+                    }}
+                  >
+                    Withdraw version {order.version}
+                  </button>
+                )}
+                {order.resultUploaded && (
+                  <button
+                    className="btn btn-secondary"
+                    disabled={busy}
+                    onClick={() => run(() => download(order.id))}
                   >
                     <FileText size={14} /> View result
                   </button>
@@ -393,6 +494,7 @@ export default function PortalDialog({
                           service_key: val("service") || null,
                           slot: val("date") + "T" + val("time") + ":00+01:00",
                           booking_id: appointment?.id ?? null,
+                          change_note: val("reason") || null,
                         }),
                       ),
                     "Appointment saved",
@@ -412,6 +514,9 @@ export default function PortalDialog({
                     duration: Number(val("duration")),
                     turnaround: val("turnaround"),
                     location: val("location"),
+                    catalog_code: val("catalog") || null,
+                    accessibility: val("accessibility"),
+                    price_type: val("basis"),
                     confirmed: true,
                   };
                   void run(
@@ -485,6 +590,38 @@ export default function PortalDialog({
                     />
                   </label>
                   <label className="form-field">
+                    Catalogue code
+                    <input
+                      className="field"
+                      name="catalog"
+                      list="catalogue"
+                      defaultValue={service?.catalog_code}
+                    />
+                    <datalist id="catalogue">
+                      {workspace.catalog.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} · {c.synonyms?.join(", ")}
+                        </option>
+                      ))}
+                    </datalist>
+                  </label>
+                  <label className="form-field">
+                    Accessibility
+                    <input
+                      className="field"
+                      name="accessibility"
+                      defaultValue={service?.accessibility}
+                    />
+                  </label>
+                  <label className="form-field">
+                    Pricing basis
+                    <select className="field" name="basis" defaultValue={service?.price_type}>
+                      {["Fixed", "From", "Agreement"].map((p) => (
+                        <option key={p}>{p}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="form-field">
                     Result turnaround
                     <input
                       required
@@ -503,7 +640,13 @@ export default function PortalDialog({
                   </label>
                   <label className="form-field">
                     Imaging service
-                    <select required className="select-field" name="service">
+                    <select
+                      required
+                      className="select-field"
+                      name="service"
+                      value={serviceId}
+                      onChange={(e) => setServiceId(e.target.value)}
+                    >
                       <option value="">Choose service and location</option>
                       {services
                         .filter((s) => s.active)
@@ -516,47 +659,38 @@ export default function PortalDialog({
                   </label>
                   {!services.some((s) => s.active) && (
                     <p className="warning-banner">
-                      The centre owner needs to activate a service before booking.
+                      The center owner needs to activate a service before booking.
                     </p>
                   )}
                 </>
               )}
               {["booking", "reschedule"].includes(state.kind) && (
                 <>
+                  {appointment && (
+                    <label className="form-field">
+                      Reason for change
+                      <textarea required className="field" name="reason" />
+                    </label>
+                  )}
                   {!Object.keys(center.hours).length && (
                     <p className="warning-banner">
                       Set operating hours under Schedule &amp; Availability first.
                     </p>
                   )}
-                  <div className="form-grid">
-                    <label className="form-field">
-                      Date
-                      <input
-                        required
-                        className="field"
-                        type="date"
-                        name="date"
-                        min={day()}
-                        defaultValue={appointment ? day(appointment.date) : day()}
-                      />
-                    </label>
-                    <label className="form-field">
-                      Start time (WAT)
-                      <input
-                        required
-                        className="field"
-                        type="time"
-                        name="time"
-                        defaultValue={appointment?.time}
-                      />
-                    </label>
-                  </div>
+                  <SlotChoices
+                    key={appointment?.id ?? serviceId}
+                    appointment={appointment}
+                    serviceId={serviceId}
+                  />
                 </>
               )}
               {state.kind === "cancel" && (
                 <>
                   <p className="warning-banner">
-                    Cancellation closes the linked order and releases the slot.
+                    Cancellation closes the linked order and releases the slot.{" "}
+                    {appointment?.payment === "Paid" && (
+                      <>The booked refund rate is {appointment.policy?.refund_percent ?? 100}%.</>
+                    )}
                   </p>
                   <label className="form-field">
                     Reason
